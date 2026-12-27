@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>السهم الفضي لغسيل السيارات في المواقف | دبي — AL SAHM AL FEDI</title>
+  <meta name="description" content="شركة السهم الفضي لغسيل السيارات في المواقف بدبي (AL SAHM AL FEDI PARKING CAR WASHING). خدمات غسيل وتلميع السيارات أينما كنت بمواد آمنة على الطلاء وأسعار تبدأ من 60 درهم." />
+  <meta name="theme-color" content="#070709" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070709'/%3E%3Cpath d='M54 11L12 31l17 4 6 18L54 11z' fill='%23d8dee8'/%3E%3Cpath d='M54 11L25 39l3.2 1.2L54 11z' fill='%23d4af37'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Reusable Luxury SVG Definitions -->
+  <svg class="sr-only" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="silverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f8fafc" />
+        <stop offset="48%" stop-color="#c3cbd6" />
+        <stop offset="100%" stop-color="#6e7785" />
+      </linearGradient>
+      <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f6e08b" />
+        <stop offset="50%" stop-color="#d4af37" />
+        <stop offset="100%" stop-color="#9a7717" />
+      </linearGradient>
+      <symbol id="silverArrowMark" viewBox="0 0 64 64">
+        <path d="M54 11L12 31l17 4 6 18L54 11z" fill="url(#silverGrad)" />
+        <path d="M54 11L29 35l6 18L54 11z" fill="rgba(10,12,16,0.32)" />
+        <path d="M54 11L25 39l3.2 1.2L54 11z" fill="url(#goldGrad)" />
+        <path d="M12 31l14.5 9.2" stroke="url(#goldGrad)" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+      </symbol>
+      <symbol id="waIcon" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.95L0 24l6.33-1.66a11.87 11.87 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42ZM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.89 7c0 5.46-4.44 9.89-9.89 9.89Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <div class="brand-lockup" data-go="hero" role="button" tabindex="0" aria-label="العودة إلى الرئيسية">
+        <div class="brand-emblem">
+          <svg aria-hidden="true"><use href="#silverArrowMark"></use></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-ar">السهم الفضي</span>
+          <span class="brand-en ltr">AL SAHM AL FEDI</span>
+        </div>
+      </div>
+
+      <nav class="nav-desktop" aria-label="التنقل الرئيسي">
+        <button type="button" class="nav-link" data-go="hero">الرئيسية</button>
+        <button type="button" class="nav-link" data-go="pricing">الباقات والأسعار</button>
+        <button type="button" class="nav-link" data-go="offers">العروض والاشتراكات</button>
+        <button type="button" class="nav-link" data-go="booking">الحجز الفوري</button>
+        <button type="button" class="nav-link" data-go="features">مميزاتنا وتواصل معنا</button>
+        <button type="button" class="nav-link nav-link-dash" data-go="dashboard" data-nav-dash>
+          <span>لوحة العروض</span>
+          <span class="nav-count-badge num" data-active-offers-count>4</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-gold btn-sm header-cta" data-go="booking">احجز غسيلك الآن</button>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="فتح القائمة">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="14" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="mobile-drawer" id="mobileDrawer" aria-label="قائمة الجوال">
+    <div class="drawer-head">
+      <div class="brand-lockup" data-go="hero">
+        <div class="brand-emblem" style="width: 38px; height: 38px;">
+          <svg style="width: 24px; height: 24px;"><use href="#silverArrowMark"></use></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-ar" style="font-size: 0.98rem;">السهم الفضي</span>
+          <span class="brand-en ltr">DUBAI CAR WASH</span>
+        </div>
+      </div>
+      <button type="button" class="drawer-close" id="drawerCloseBtn" aria-label="إغلاق القائمة">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-links">
+      <button type="button" class="drawer-link" data-go="hero"><span>الرئيسية</span></button>
+      <button type="button" class="drawer-link" data-go="pricing"><span>الباقات والأسعار</span></button>
+      <button type="button" class="drawer-link" data-go="offers"><span>العروض والاشتراكات</span></button>
+      <button type="button" class="drawer-link" data-go="booking"><span>نموذج الحجز الفوري</span></button>
+      <button type="button" class="drawer-link" data-go="features"><span>مميزاتنا وتواصل معنا</span></button>
+      <button type="button" class="drawer-link drawer-link-gold" data-go="dashboard">
+        <span>لوحة العروض الداخلية</span>
+        <span class="nav-count-badge num" data-active-offers-count>4</span>
+      </button>
+    </div>
+
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-gold btn-block" data-go="booking">احجز غسيلك الآن</button>
+      <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-block" data-wa-quick>
+        <svg><use href="#waIcon"></use></svg>
+        <span>تواصل عبر واتساب</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Customer Website View -->
+  <main id="mainView">
+    <!-- 1. Hero Section -->
+    <section class="hero" id="hero">
+      <div class="hero-media">
+        <img src="assets/hero.jpg" alt="سيارة فاخرة لامعة بعد الغسيل في أحد مواقف دبي الحديثة" />
+      </div>
+      <div class="hero-overlay"></div>
+
+      <div class="container hero-content">
+        <div class="hero-panel">
+          <div class="hero-brand-row">
+            <svg aria-hidden="true"><use href="#silverArrowMark"></use></svg>
+            <div class="hero-brand-labels">
+              <span class="hero-brand-ar">السهم الفضي لغسيل السيارات في المواقف</span>
+              <span class="hero-brand-en ltr">AL SAHM AL FEDI PARKING CAR WASHING</span>
+            </div>
+          </div>
+
+          <h1 class="hero-title">خدمات غسيل وتلميع السيارات في المواقف بدبي أينما كنت</h1>
+
+          <p class="hero-subtitle">
+            عناية فاخرة واحترافية تصل مباشرة إلى موقف سيارتك في الأبراج السكنية والمكاتب والمجمعات التجارية في جميع أنحاء دبي، باستخدام مواد متخصصة آمنة تماماً على الطلاء.
+          </p>
+
+          <div class="hero-cta-group">
+            <button type="button" class="btn btn-gold" data-go="booking">
+              <span>احجز غسيلك الآن</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <button type="button" class="btn btn-silver-outline" data-go="offers">
+              <span>تصفح العروض</span>
+            </button>
+          </div>
+
+          <div class="hero-trust-strip">
+            <div class="trust-item">
+              <div class="trust-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <div>
+                <div class="trust-title">سرعة ودقة في التنفيذ</div>
+                <div class="trust-desc">ننجز سيارتك أثناء وقتك</div>
+              </div>
+            </div>
+            <div class="trust-item">
+              <div class="trust-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div>
+                <div class="trust-title">تغطية جميع مواقف دبي</div>
+                <div class="trust-desc">منازل، أبراج، وشركات</div>
+              </div>
+            </div>
+            <div class="trust-item">
+              <div class="trust-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <div class="trust-title">مواد آمنة على الطلاء</div>
+                <div class="trust-desc">تحافظ على اللمعان والحماية</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Services & Core Pricing Section -->
+    <section class="section" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">الباقات والأسعار</span>
+          <h2 class="section-title">أسعار واضحة لخدمة بمستوى صالات العرض</h2>
+          <p class="section-subtitle">
+            اختر الباقة المناسبة لنوع سيارتك واستمتع بغسيل خارجي وداخلي شامل، تعطير المقصورة، وتلميع الإطارات مباشرة في موقعك.
+          </p>
+        </div>
+
+        <div class="pricing-grid" id="corePricingGrid">
+          <!-- Rendered dynamically from state -->
+        </div>
+
+        <div class="pricing-footnote">
+          <span>جميع الأسعار تشمل وصول الفريق لموقف سيارتك داخل مناطق دبي المغطاة.</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-go="dashboard">تعديل الأسعار من لوحة العروض</button>
+        </div>
+      </div>
+    </section>
+
+    <hr class="metallic-divider" />
+
+    <!-- 3. Monthly Subscriptions & Promotional Offers -->
+    <section class="section section-alt" id="offers">
+      <div class="container">
+        <div class="section-head section-head-split">
+          <div style="max-width: 640px;">
+            <span class="section-kicker">الاشتراكات الشهرية والعروض</span>
+            <h2 class="section-title">باقات ترويجية وخصومات موسمية مرنة</h2>
+            <p class="section-subtitle">
+              وفّر أكثر مع اشتراكاتنا الشهرية المصممة لأصحاب السيارات في الأبراج والشركات، مع إمكانية تحديث النصوص والأسعار فوراً من لوحة العروض الداخلية.
+            </p>
+          </div>
+          <button type="button" class="btn btn-silver-outline btn-sm" data-go="dashboard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span>إدارة وتعديل العروض</span>
+          </button>
+        </div>
+
+        <div class="filter-strip" role="tablist" aria-label="تصفية العروض">
+          <button type="button" class="filter-chip active" data-offer-filter="الكل">كل العروض</button>
+          <button type="button" class="filter-chip" data-offer-filter="اشتراك شهري">اشتراكات شهرية</button>
+          <button type="button" class="filter-chip" data-offer-filter="عرض موسمي">عروض موسمية</button>
+          <button type="button" class="filter-chip" data-offer-filter="باقة ترويجية">باقات ترويجية</button>
+        </div>
+
+        <div class="offers-grid" id="offersGrid">
+          <!-- Rendered dynamically from state -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Smart Instant Booking Form -->
+    <section class="section" id="booking">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">الحجز الفوري الذكي</span>
+          <h2 class="section-title">احجز غسيلك في أقل من دقيقة عبر واتساب</h2>
+          <p class="section-subtitle">
+            أدخل بيانات سيارتك وموقع الموقف في دبي، وسيقوم النظام تلقائياً بتجهيز رسالة منسقة وإرسالها مباشرة إلى محادثة واتساب الشركة لتأكيد الموعد فوراً.
+          </p>
+        </div>
+
+        <div class="booking-layout">
+          <form class="booking-card" id="bookingForm" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="bookName">الاسم الكامل <span class="req">*</span></label>
+                <input class="input" type="text" id="bookName" placeholder="مثال: أحمد المنصوري" autocomplete="name" required />
+                <span class="field-error" id="errName">يرجى إدخال الاسم الكامل.</span>
+              </div>
+
+              <div class="field">
+                <label for="bookPhone">رقم الهاتف <span class="req">*</span></label>
+                <input class="input ltr" type="tel" id="bookPhone" placeholder="+971 50 123 4567" autocomplete="tel" required />
+                <span class="field-error" id="errPhone">يرجى إدخال رقم هاتف صحيح.</span>
+              </div>
+
+              <div class="field field-full">
+                <label>نوع السيارة <span class="req">*</span></label>
+                <input type="hidden" id="bookVehicleType" value="صالون" />
+                <div class="vehicle-toggle" role="group" aria-label="اختر نوع السيارة">
+                  <button type="button" class="vehicle-option active" data-vehicle-btn="صالون">
+                    <span class="vehicle-option-title">صالون (Sedan)</span>
+                    <span class="vehicle-option-sub" id="togglePriceSalon">ابتداءً من 60 درهم</span>
+                  </button>
+                  <button type="button" class="vehicle-option" data-vehicle-btn="دفع رباعي">
+                    <span class="vehicle-option-title">دفع رباعي (4x4 / SUV)</span>
+                    <span class="vehicle-option-sub" id="togglePriceSuv">ابتداءً من 70 درهم</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field field-full">
+                <label for="bookPackage">اختيار الباقة أو العرض <span class="req">*</span></label>
+                <select class="select" id="bookPackage" required></select>
+              </div>
+
+              <div class="field field-full">
+                <label for="bookLocation">الموقع أو المنطقة في دبي <span class="req">*</span></label>
+                <input class="input" type="text" id="bookLocation" placeholder="مثال: دبي مارينا - برج كيان، أو داون تاون دبي" list="dubaiAreasList" required />
+                <datalist id="dubaiAreasList">
+                  <option value="دبي مارينا"></option>
+                  <option value="داون تاون دبي"></option>
+                  <option value="الخليج التجاري (Business Bay)"></option>
+                  <option value="أبراج بحيرات جميرا (JLT)"></option>
+                  <option value="نخلة جميرا"></option>
+                  <option value="جميرا"></option>
+                  <option value="البرشاء"></option>
+                  <option value="دبي هيلز"></option>
+                  <option value="مردف"></option>
+                  <option value="ديرة"></option>
+                  <option value="مركز دبي المالي العالمي (DIFC)"></option>
+                </datalist>
+                <div class="quick-areas" aria-label="مناطق شائعة في دبي">
+                  <button type="button" class="area-chip" data-area-fill="دبي مارينا">دبي مارينا</button>
+                  <button type="button" class="area-chip" data-area-fill="داون تاون دبي">داون تاون</button>
+                  <button type="button" class="area-chip" data-area-fill="الخليج التجاري">الخليج التجاري</button>
+                  <button type="button" class="area-chip" data-area-fill="JLT - أبراج بحيرات جميرا">JLT</button>
+                  <button type="button" class="area-chip" data-area-fill="البرشاء">البرشاء</button>
+                  <button type="button" class="area-chip" data-area-fill="جميرا">جميرا</button>
+                  <button type="button" class="area-chip" data-area-fill="مردف">مردف</button>
+                </div>
+                <span class="field-error" id="errLocation">يرجى تحديد الموقع أو المنطقة في دبي.</span>
+              </div>
+
+              <div class="field">
+                <label for="bookPlate">رقم اللوحة <span class="req">*</span></label>
+                <input class="input ltr" type="text" id="bookPlate" placeholder="Dubai - A 12345" required />
+                <span class="field-error" id="errPlate">يرجى إدخال رقم اللوحة لتحديد السيارة في الموقف.</span>
+              </div>
+
+              <div class="field">
+                <label for="bookNotes">رقم الموقف أو الوقت المفضل (اختياري)</label>
+                <input class="input" type="text" id="bookNotes" placeholder="مثال: طابق P2 موقف 44 - الساعة 5 مساءً" />
+              </div>
+            </div>
+
+            <div class="booking-actions">
+              <button type="submit" class="btn btn-wa btn-block" id="submitWaBtn">
+                <svg><use href="#waIcon"></use></svg>
+                <span>تأكيد الحجز عبر واتساب</span>
+              </button>
+              <div class="booking-sub-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="copyMsgBtn">نسخ نص الرسالة</button>
+              </div>
+            </div>
+
+            <div class="booking-feedback" id="bookingFeedback" role="status"></div>
+          </form>
+
+          <!-- Live WhatsApp Message Preview -->
+          <aside class="preview-card" aria-label="معاينة رسالة واتساب">
+            <div class="preview-header">
+              <span class="preview-title">معاينة رسالة الحجز التلقائية</span>
+              <span class="preview-status">جاهز للإرسال</span>
+            </div>
+            <div class="wa-bubble" id="waPreviewBubble"></div>
+            <p class="preview-note">
+              يتم تحديث هذه الرسالة تلقائياً مع كل حقل تقوم بإدخاله، وعند الضغط على زر «تأكيد الحجز عبر واتساب» سيتم تحويلك مباشرة إلى واتساب الشركة لإرسال الطلب خلال ثوانٍ.
+            </p>
+            <div style="margin-top: 16px;">
+              <button type="button" class="btn btn-silver-outline btn-sm btn-block" id="copyPreviewBtn">نسخ تفاصيل الحجز يدوياً</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <hr class="metallic-divider" />
+
+    <!-- 5. Features & Contact Section -->
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">لماذا السهم الفضي؟</span>
+          <h2 class="section-title">دقة العناية الفائقة أينما كانت سيارتك في دبي</h2>
+          <p class="section-subtitle">
+            نجمع بين سرعة التنفيذ، سهولة الوصول إلى أي موقف سيارات، وجودة المواد المختارة خصيصاً لحماية طلاء السيارات الفاخرة واليومية.
+          </p>
+        </div>
+
+        <div class="features-split">
+          <div class="features-visual">
+            <img src="assets/interior.jpg" alt="مقصورة سيارة فاخرة بعد التنظيف والتعطير الاحترافي" loading="lazy" />
+            <div class="visual-caption">
+              <span>تنظيف وتعطير داخلي فاخر</span>
+              <span>عناية آمنة 100%</span>
+            </div>
+          </div>
+
+          <div class="features-list">
+            <div class="feature-row">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div>
+                <h3>السرعة والالتزام بالمواعيد</h3>
+                <p>نصل إليك وننجز عملية الغسيل الداخلي والخارجي والتلميع بسرعة وكفاءة عالية، دون أن تحتاج إلى القيادة أو الانتظار في محطات الغسيل.</p>
+              </div>
+            </div>
+
+            <div class="feature-row">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div>
+                <h3>الوصول لأي موقف في دبي</h3>
+                <p>سواء كانت سيارتك في مواقف الأبراج السكنية، المكاتب، الفلل، المجمعات التجارية أو المواقف السفلية — فريقنا مجهز للوصول إليها أينما كنت.</p>
+              </div>
+            </div>
+
+            <div class="feature-row">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </div>
+              <div>
+                <h3>مواد آمنة على طلاء السيارات</h3>
+                <p>نستخدم شامبو ومناشف مايكروفايبر عالية النعومة وملمعات إطارات غير ضارة، للحفاظ على لمعة المصنع وحماية السيراميك والنانو من الخدوش.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="areas-panel">
+          <div class="areas-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>نغطي جميع مناطق ومواقف دبي الرئيسية</span>
+          </div>
+          <div class="areas-chips">
+            <span class="area-tag">داون تاون دبي</span>
+            <span class="area-tag">دبي مارينا</span>
+            <span class="area-tag">الخليج التجاري</span>
+            <span class="area-tag">نخلة جميرا</span>
+            <span class="area-tag">أبراج بحيرات جميرا JLT</span>
+            <span class="area-tag">جميرا</span>
+            <span class="area-tag">البرشاء</span>
+            <span class="area-tag">دبي هيلز</span>
+            <span class="area-tag">مردف</span>
+            <span class="area-tag">ديرة</span>
+            <span class="area-tag">مركز دبي المالي العالمي DIFC</span>
+            <span class="area-tag">مدينة دبي للإعلام والإنترنت</span>
+          </div>
+        </div>
+
+        <div class="contact-grid" id="contact">
+          <div class="contact-card">
+            <span class="contact-label">التواصل والحجز المباشر (واتساب)</span>
+            <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="contact-value num" data-wa-quick data-phone-display>+971 50 000 0000</a>
+            <span class="contact-sub">رد سريع واستجابة فورية لطلبات المواقف في دبي</span>
+          </div>
+
+          <div class="contact-card">
+            <span class="contact-label">أوقات العمل</span>
+            <span class="contact-value">يومياً طوال أيام الأسبوع</span>
+            <span class="contact-sub">من 7:00 صباحاً حتى 11:00 مساءً</span>
+          </div>
+
+          <div class="contact-card">
+            <span class="contact-label">الموقع</span>
+            <span class="contact-value">دبي، الإمارات العربية المتحدة</span>
+            <span class="contact-sub">خدمة متنقلة داخل جميع مواقف الأبراج والمنازل والشركات</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Internal Offers Dashboard View -->
+  <section class="dashboard-view hidden" id="dashboardView" aria-label="لوحة إدارة العروض الداخلية">
+    <div class="container">
+      <div class="dash-topbar">
+        <div>
+          <span class="section-kicker">الإدارة الداخلية</span>
+          <h2 class="section-title" style="margin-top: 6px;">لوحة العروض والأسعار الداخلية</h2>
+          <p class="section-subtitle" style="font-size: 0.94rem;">
+            أضف أو عدّل العروض الموسمية والاشتراكات الشهرية والأسعار الأساسية ورقم واتساب الشركة — تنعكس التغييرات فوراً على الموقع.
+          </p>
+        </div>
+        <button type="button" class="btn btn-silver-outline" id="dashBackBtn">
+          <span>العودة للموقع الرئيسي</span>
+        </button>
+      </div>
+
+      <!-- KPI Summary -->
+      <div class="dash-stats">
+        <div class="stat-card">
+          <div class="stat-label">العروض النشطة حالياً</div>
+          <div class="stat-val num" id="statActiveOffers">4</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">الاشتراكات الشهرية</div>
+          <div class="stat-val num" id="statMonthlySubs">2</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">العروض المتوقفة</div>
+          <div class="stat-val num" id="statPausedOffers">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">رقم واتساب الحجوزات</div>
+          <div class="stat-val stat-val-sm num" id="statWhatsapp">+971 50 000 0000</div>
+        </div>
+      </div>
+
+      <!-- Quick Settings: Core Prices & WhatsApp Number -->
+      <form class="dash-panel" id="quickSettingsForm">
+        <h3 class="dash-panel-title">إعدادات الباقات الأساسية ورقم واتساب الشركة</h3>
+        <p class="dash-panel-sub">قم بتحديث رقم واتساب دبي الرسمي أو أسعار باقات الغسيل العادي لصالون ودفع رباعي مباشرة.</p>
+        <div class="dash-settings-grid">
+          <div class="field">
+            <label for="setWhatsappNumber">رقم واتساب الشركة (بدون علامة +)</label>
+            <input class="input ltr" type="text" id="setWhatsappNumber" placeholder="971501234567" required />
+          </div>
+          <div class="field">
+            <label for="setSalonPrice">سعر باقة الصالون (درهم إماراتي)</label>
+            <input class="input num" type="number" min="1" id="setSalonPrice" required />
+          </div>
+          <div class="field">
+            <label for="setSuvPrice">سعر باقة الدفع الرباعي (درهم إماراتي)</label>
+            <input class="input num" type="number" min="1" id="setSuvPrice" required />
+          </div>
+        </div>
+        <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+          <button type="submit" class="btn btn-gold btn-sm">حفظ وتحديث الموقع فوراً</button>
+        </div>
+      </form>
+
+      <!-- Add/Edit Offer + Manage List -->
+      <div class="dash-grid">
+        <div class="dash-panel" id="dashOfferFormCard">
+          <h3 class="dash-panel-title" id="offerFormHeading">إضافة عرض أو اشتراك شهري جديد</h3>
+          <p class="dash-panel-sub">املأ التفاصيل التالية ليظهر العرض مباشرة في قسم العروض ونموذج الحجز الذكي.</p>
+
+          <form id="dashOfferForm" class="form-grid" style="grid-template-columns: 1fr;">
+            <div class="field">
+              <label for="offTitle">عنوان العرض <span class="req">*</span></label>
+              <input class="input" type="text" id="offTitle" placeholder="مثال: عرض نهاية الأسبوع - غسيل شامل" required />
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="offCategory">التصنيف</label>
+                <select class="select" id="offCategory">
+                  <option value="اشتراك شهري">اشتراك شهري</option>
+                  <option value="عرض موسمي">عرض موسمي</option>
+                  <option value="باقة ترويجية">باقة ترويجية</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="offVehicle">الفئة المستهدفة</label>
+                <select class="select" id="offVehicle">
+                  <option value="الكل">صالون ودفع رباعي</option>
+                  <option value="صالون">صالون فقط</option>
+                  <option value="دفع رباعي">دفع رباعي فقط</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="offPrice">السعر أو الخصم <span class="req">*</span></label>
+                <input class="input" type="text" id="offPrice" placeholder="مثال: 180 درهم أو خصم 20%" required />
+              </div>
+              <div class="field">
+                <label for="offOldPrice">السعر قبل الخصم (اختياري)</label>
+                <input class="input" type="text" id="offOldPrice" placeholder="مثال: 240 درهم" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="offBadge">شارة العرض القصيرة (اختياري)</label>
+              <input class="input" type="text" id="offBadge" placeholder="مثال: عرض محدود / الأكثر طلباً" />
+            </div>
+
+            <div class="field">
+              <label for="offDesc">وصف مختصر للعرض <span class="req">*</span></label>
+              <textarea class="textarea" id="offDesc" placeholder="اشرح مزايا العرض أو الاشتراك الشهري للعملاء..." required></textarea>
+            </div>
+
+            <div class="field">
+              <label for="offFeatures">مميزات العرض (كل ميزة في سطر مستقل)</label>
+              <textarea class="textarea" id="offFeatures" placeholder="4 غسلات شاملة خلال الشهر&#10;تعطير المقصورة مجاناً&#10;أولوية الحجز عبر واتساب"></textarea>
+            </div>
+
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer; color: var(--silver-bright);">
+              <input type="checkbox" id="offActive" checked style="width: 18px; height: 18px; accent-color: #d4af37;" />
+              <span>تفعيل العرض وعرضه مباشرة للعملاء</span>
+            </label>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;">
+              <button type="submit" class="btn btn-gold btn-sm" id="offerSubmitBtn">إضافة العرض للموقع</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="offerCancelEditBtn">إلغاء التعديل</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="dash-panel">
+          <div class="dash-toolbar">
+            <div>
+              <h3 class="dash-panel-title" style="margin-bottom: 2px;">قائمة العروض الحالية</h3>
+              <p class="dash-panel-sub" style="margin-bottom: 0;">يمكنك التفعيل أو الإيقاف أو التعديل أو الحذف بضغطة واحدة.</p>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom: 18px;">
+            <input class="input" type="search" id="dashSearch" placeholder="ابحث في العروض..." />
+            <select class="select" id="dashCatFilter">
+              <option value="الكل">كل التصنيفات</option>
+              <option value="اشتراك شهري">اشتراكات شهرية</option>
+              <option value="عرض موسمي">عروض موسمية</option>
+              <option value="باقة ترويجية">باقات ترويجية</option>
+            </select>
+          </div>
+
+          <div class="dash-offer-list" id="dashOfferList">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <div class="dash-note">
+            <strong>ملاحظة:</strong> يتم حفظ كافة تعديلاتك تلقائياً في متصفحك لتظهر مباشرة على الموقع دون تأخير. لنقل التحديثات لأي جهاز آخر أو تحديث النسخة المنشورة، يمكنك تصدير ملف النسخة الاحتياطية (JSON) أو استيراده في أي وقت.
+          </div>
+
+          <div class="dash-util-row">
+            <button type="button" class="btn btn-silver-outline btn-sm" id="exportJsonBtn">تصدير الإعدادات (JSON)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="importJsonBtn">استيراد ملف (JSON)</button>
+            <input type="file" id="importJsonInput" accept="application/json" class="hidden" />
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="resetDefaultsBtn">استعادة الإعدادات الافتراضية</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="brand-lockup" style="margin-bottom: 14px;" data-go="hero">
+            <div class="brand-emblem">
+              <svg><use href="#silverArrowMark"></use></svg>
+            </div>
+            <div class="brand-text">
+              <span class="brand-ar">السهم الفضي لغسيل السيارات في المواقف</span>
+              <span class="brand-en ltr">AL SAHM AL FEDI PARKING CAR WASHING</span>
+            </div>
+          </div>
+          <p style="font-size: 0.9rem; color: var(--text-muted); max-width: 420px; line-height: 1.75;">
+            نقدم تجربة غسيل وتلميع سيارات فاخرة مباشرة في مواقف الأبراج السكنية والمكاتب والمجمعات التجارية في دبي، بأعلى معايير الجودة والأمان على طلاء سيارتك.
+          </p>
+        </div>
+
+        <div>
+          <h4 class="footer-heading">روابط سريعة</h4>
+          <ul class="footer-links">
+            <li><button type="button" data-go="hero">الرئيسية</button></li>
+            <li><button type="button" data-go="pricing">الباقات والأسعار</button></li>
+            <li><button type="button" data-go="offers">الاشتراكات والعروض</button></li>
+            <li><button type="button" data-go="booking">الحجز الفوري عبر واتساب</button></li>
+            <li><button type="button" data-go="dashboard">لوحة العروض الداخلية</button></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-heading">التواصل السريع</h4>
+          <ul class="footer-links">
+            <li><a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" data-wa-quick>محادثة واتساب مباشرة</a></li>
+            <li><span class="num" style="color: var(--silver-bright);" data-phone-display>+971 50 000 0000</span></li>
+            <li><span style="color: var(--text-muted);">دبي، الإمارات العربية المتحدة</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 السهم الفضي لغسيل السيارات في المواقف — دبي. جميع الحقوق محفوظة.</span>
+        <span class="ltr" style="font-family: var(--font-latin); font-size: 0.78rem; letter-spacing: 0.06em;">AL SAHM AL FEDI PARKING CAR WASHING</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating WhatsApp Button -->
+  <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="floating-wa" data-wa-quick aria-label="تواصل سريع عبر واتساب">
+    <svg><use href="#waIcon"></use></svg>
+    <span class="floating-wa-label">تواصل عبر واتساب</span>
+  </a>
+
+  <script src="app.js"></script>
+</body>
+</html>
