@@ -114,7 +114,7 @@
 
     <div class="drawer-footer">
       <button type="button" class="btn btn-gold btn-block" data-go="booking">احجز غسيلك الآن</button>
-      <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-block" data-wa-quick>
+      <a href="https://wa.me/971501541534" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-block" data-wa-quick>
         <svg><use href="#waIcon"></use></svg>
         <span>تواصل عبر واتساب</span>
       </a>
@@ -334,6 +334,10 @@
                 <svg><use href="#waIcon"></use></svg>
                 <span>تأكيد الحجز عبر واتساب</span>
               </button>
+              <p class="booking-db-note">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span>يتم حفظ طلبك تلقائياً في نظام الحجوزات وتحويلك مباشرة إلى واتساب الشركة (<span class="num">+971 50 154 1534</span>).</span>
+              </p>
               <div class="booking-sub-actions">
                 <button type="button" class="btn btn-ghost btn-sm" id="copyMsgBtn">نسخ نص الرسالة</button>
               </div>
@@ -438,21 +442,30 @@
 
         <div class="contact-grid" id="contact">
           <div class="contact-card">
-            <span class="contact-label">التواصل والحجز المباشر (واتساب)</span>
-            <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="contact-value num" data-wa-quick data-phone-display>+971 50 000 0000</a>
-            <span class="contact-sub">رد سريع واستجابة فورية لطلبات المواقف في دبي</span>
+            <span class="contact-label">التواصل والحجز المباشر (هاتف وواتساب)</span>
+            <a href="https://wa.me/971501541534" target="_blank" rel="noopener noreferrer" class="contact-value num" data-wa-quick data-phone-display>+971 50 154 1534</a>
+            <span class="contact-sub">
+              <a href="tel:+971501541534" data-tel-link style="color: var(--silver-bright); text-decoration: underline;">اتصال هاتفي مباشر</a>
+              — استجابة فورية لطلبات المواقف في دبي
+            </span>
+          </div>
+
+          <div class="contact-card">
+            <span class="contact-label">رقم الرخصة التجارية (دبي)</span>
+            <span class="contact-value num">1386653</span>
+            <span class="contact-sub">السهم الفضي لغسيل السيارات في المواقف — شركة مرخصة رسمياً</span>
+          </div>
+
+          <div class="contact-card">
+            <span class="contact-label">الموقع الرسمي</span>
+            <span class="contact-value">دبي، الإمارات العربية المتحدة</span>
+            <span class="contact-sub">خدمة غسيل السيارات في المواقف (الأبراج والمنازل والشركات)</span>
           </div>
 
           <div class="contact-card">
             <span class="contact-label">أوقات العمل</span>
             <span class="contact-value">يومياً طوال أيام الأسبوع</span>
             <span class="contact-sub">من 7:00 صباحاً حتى 11:00 مساءً</span>
-          </div>
-
-          <div class="contact-card">
-            <span class="contact-label">الموقع</span>
-            <span class="contact-value">دبي، الإمارات العربية المتحدة</span>
-            <span class="contact-sub">خدمة متنقلة داخل جميع مواقف الأبراج والمنازل والشركات</span>
           </div>
         </div>
       </div>
@@ -491,7 +504,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">رقم واتساب الحجوزات</div>
-          <div class="stat-val stat-val-sm num" id="statWhatsapp">+971 50 000 0000</div>
+          <div class="stat-val stat-val-sm num" id="statWhatsapp">+971 50 154 1534</div>
         </div>
       </div>
 
@@ -502,7 +515,7 @@
         <div class="dash-settings-grid">
           <div class="field">
             <label for="setWhatsappNumber">رقم واتساب الشركة (بدون علامة +)</label>
-            <input class="input ltr" type="text" id="setWhatsappNumber" placeholder="971501234567" required />
+            <input class="input ltr" type="text" id="setWhatsappNumber" placeholder="971501541534" required />
           </div>
           <div class="field">
             <label for="setSalonPrice">سعر باقة الصالون (درهم إماراتي)</label>
@@ -638,9 +651,13 @@
               <span class="brand-en ltr">AL SAHM AL FEDI PARKING CAR WASHING</span>
             </div>
           </div>
-          <p style="font-size: 0.9rem; color: var(--text-muted); max-width: 420px; line-height: 1.75;">
+          <p style="font-size: 0.9rem; color: var(--text-muted); max-width: 440px; line-height: 1.75;">
             نقدم تجربة غسيل وتلميع سيارات فاخرة مباشرة في مواقف الأبراج السكنية والمكاتب والمجمعات التجارية في دبي، بأعلى معايير الجودة والأمان على طلاء سيارتك.
           </p>
+          <div class="license-badge">
+            <span>رقم الرخصة التجارية (دبي):</span>
+            <span class="num">1386653</span>
+          </div>
         </div>
 
         <div>
@@ -655,28 +672,29 @@
         </div>
 
         <div>
-          <h4 class="footer-heading">التواصل السريع</h4>
+          <h4 class="footer-heading">التواصل والبيانات الرسمية</h4>
           <ul class="footer-links">
-            <li><a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" data-wa-quick>محادثة واتساب مباشرة</a></li>
-            <li><span class="num" style="color: var(--silver-bright);" data-phone-display>+971 50 000 0000</span></li>
-            <li><span style="color: var(--text-muted);">دبي، الإمارات العربية المتحدة</span></li>
+            <li><a href="https://wa.me/971501541534" target="_blank" rel="noopener noreferrer" data-wa-quick>محادثة واتساب مباشرة</a></li>
+            <li><a href="tel:+971501541534" data-tel-link class="num" style="color: var(--silver-bright);" data-phone-display>+971 50 154 1534</a></li>
+            <li><span style="color: var(--text-muted);">دبي، الإمارات العربية المتحدة (خدمة غسيل السيارات في المواقف)</span></li>
+            <li><span style="color: var(--gold-bright); font-size: 0.84rem; font-weight: 700;">رخصة تجارية رقم: <span class="num">1386653</span></span></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 السهم الفضي لغسيل السيارات في المواقف — دبي. جميع الحقوق محفوظة.</span>
+        <span>© 2026 السهم الفضي لغسيل السيارات في المواقف — دبي (رخصة تجارية: <span class="num">1386653</span>). جميع الحقوق محفوظة.</span>
         <span class="ltr" style="font-family: var(--font-latin); font-size: 0.78rem; letter-spacing: 0.06em;">AL SAHM AL FEDI PARKING CAR WASHING</span>
       </div>
     </div>
   </footer>
 
   <!-- Floating WhatsApp Button -->
-  <a href="https://wa.me/971500000000" target="_blank" rel="noopener noreferrer" class="floating-wa" data-wa-quick aria-label="تواصل سريع عبر واتساب">
+  <a href="https://wa.me/971501541534" target="_blank" rel="noopener noreferrer" class="floating-wa" data-wa-quick aria-label="تواصل سريع عبر واتساب">
     <svg><use href="#waIcon"></use></svg>
     <span class="floating-wa-label">تواصل عبر واتساب</span>
   </a>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

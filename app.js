@@ -1,45 +1,73 @@
 /* ==========================================================================
    السهم الفضي لغسيل السيارات في المواقف — دبي
    AL SAHM AL FEDI PARKING CAR WASHING
-   Interactive State, Smart WhatsApp Booking & Internal Offers Dashboard
+   Interactive State, Firebase Firestore Bookings, Smart WhatsApp & Offers Dashboard
    ========================================================================== */
 
-(function () {
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyD61TEuf5ONLch9Tz-3NxjSoWwlHhsGSM0',
+  authDomain: 'al-sahm-al-fedi-car-wash-fe8dc.firebaseapp.com',
+  projectId: 'al-sahm-al-fedi-car-wash-fe8dc',
+  storageBucket: 'al-sahm-al-fedi-car-wash-fe8dc.firebasestorage.app',
+  messagingSenderId: '709935613583',
+  appId: '1:709935613583:web:ac7745b7d14de112fa92fa',
+  measurementId: 'G-C1FTSYD2FS'
+};
+
+let db = null;
+try {
+  const firebaseApp = initializeApp(firebaseConfig);
+  db = getFirestore(firebaseApp);
+} catch (err) {
+  console.warn('Firebase initialization warning:', err);
+}
+
+(() => {
   'use strict';
 
-  const STORAGE_KEY = 'al_sahm_al_fedi_state_v1';
+  const STORAGE_KEY = 'al_sahm_al_fedi_state_v2';
+  const OFFICIAL_LICENSE = '1386653';
 
   const DEFAULT_STATE = {
-    whatsappNumber: '971500000000',
-    displayPhone: '+971 50 000 0000',
+    whatsappNumber: '971501541534',
+    displayPhone: '+971 50 154 1534',
+    commercialLicense: OFFICIAL_LICENSE,
     workingHours: 'يومياً من 7:00 صباحاً حتى 11:00 مساءً',
     corePackages: {
       salon: {
         id: 'core-salon',
-        title: 'باقة الغسيل العادي - صالون',
+        title: 'باقة الغسيل العادي - صالون (Sedan)',
         enTitle: 'Standard Wash — Sedan',
         tag: 'الأكثر اختياراً للسيارات الصغيرة',
         price: 60,
         currency: 'درهم إماراتي',
         vehicleType: 'صالون',
         features: [
-          'غسيل خارجي شامل بمواد آمنة ومتوازنة الحموضة على الطلاء',
-          'تنظيف داخلي كامل للمقصورة والمقاعد والكونسول',
+          'غسيل داخلي وخارجي شامل بمواد آمنة ومتوازنة الحموضة على الطلاء',
+          'تنظيف كامل للمقصورة والمقاعد والكونسول',
           'تعطير المقصورة بعطر فاخر يدوم طويلاً',
           'تلميع الإطارات والجنوط بملمع احترافي غير دهني'
         ]
       },
       suv: {
         id: 'core-suv',
-        title: 'باقة الغسيل العادي - دفع رباعي (4x4 / SUV)',
-        enTitle: 'Standard Wash — 4x4 / SUV',
+        title: 'باقة الغسيل العادي - دفع رباعي / الفورويل (SUV / 4x4)',
+        enTitle: 'Standard Wash — SUV / 4x4',
         tag: 'مخصصة لسيارات الدفع الرباعي',
         price: 70,
         currency: 'درهم إماراتي',
         vehicleType: 'دفع رباعي',
         features: [
-          'غسيل خارجي شامل مخصص للأبعاد الكبيرة والأسطح المرتفعة',
-          'تنظيف داخلي كامل للمقصورة الواسعة وصفوف المقاعد',
+          'غسيل داخلي وخارجي شامل مخصص للأبعاد الكبيرة والأسطح المرتفعة',
+          'تنظيف كامل للمقصورة الواسعة وصفوف المقاعد',
           'تعطير المقصورة بعطر فاخر يدوم طويلاً',
           'تلميع الإطارات والجنوط بملمع احترافي مقاوم للغبار'
         ]
@@ -258,6 +286,9 @@
     document.querySelectorAll('[data-wa-quick]').forEach((el) => {
       el.setAttribute('href', waHref);
     });
+    document.querySelectorAll('[data-tel-link]').forEach((el) => {
+      el.setAttribute('href', `tel:+${sanitizePhone(state.whatsappNumber)}`);
+    });
     document.querySelectorAll('[data-phone-display]').forEach((el) => {
       el.textContent = display;
     });
@@ -467,20 +498,66 @@
     updateWhatsAppPreview();
   }
 
-  function getSelectedPackageLabel() {
+  function getSelectedPackageDetails() {
     const selectEl = document.getElementById('bookPackage');
-    const id = selectEl?.value;
+    const id = selectEl?.value || '';
     if (id === state.corePackages.salon.id) {
-      return `${state.corePackages.salon.title} (${state.corePackages.salon.price} درهم)`;
+      const p = state.corePackages.salon;
+      return {
+        id: p.id,
+        name: p.title,
+        price: `${p.price} درهم`,
+        priceNumeric: Number(p.price),
+        label: `${p.title} (${p.price} درهم)`
+      };
     }
     if (id === state.corePackages.suv.id) {
-      return `${state.corePackages.suv.title} (${state.corePackages.suv.price} درهم)`;
+      const p = state.corePackages.suv;
+      return {
+        id: p.id,
+        name: p.title,
+        price: `${p.price} درهم`,
+        priceNumeric: Number(p.price),
+        label: `${p.title} (${p.price} درهم)`
+      };
     }
     const offer = state.offers.find((o) => o.id === id);
     if (offer) {
-      return `${offer.title} (${offer.priceText})`;
+      return {
+        id: offer.id,
+        name: offer.title,
+        price: offer.priceText,
+        priceNumeric: null,
+        label: `${offer.title} (${offer.priceText})`
+      };
     }
-    return selectEl?.selectedOptions?.[0]?.textContent || 'باقة الغسيل العادي';
+    const fallbackLabel = selectEl?.selectedOptions?.[0]?.textContent || 'باقة الغسيل العادي';
+    return {
+      id,
+      name: fallbackLabel,
+      price: '',
+      priceNumeric: null,
+      label: fallbackLabel
+    };
+  }
+
+  function getSelectedPackageLabel() {
+    return getSelectedPackageDetails().label;
+  }
+
+  async function saveBookingToFirestore(bookingData) {
+    if (!db) return { saved: false, id: null, reason: 'unavailable' };
+    try {
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('firestore-timeout')), 4000)
+      );
+      const writePromise = addDoc(collection(db, 'bookings'), bookingData);
+      const docRef = await Promise.race([writePromise, timeoutPromise]);
+      return { saved: true, id: docRef.id, reason: null };
+    } catch (err) {
+      console.warn('Firestore booking save warning:', err);
+      return { saved: false, id: null, reason: err?.code || err?.message || 'error' };
+    }
   }
 
   function composeBookingMessage() {
@@ -540,12 +617,14 @@
     return condition;
   }
 
-  function handleBookingSubmit(e) {
+  async function handleBookingSubmit(e) {
     e.preventDefault();
     const name = document.getElementById('bookName').value.trim();
     const phone = document.getElementById('bookPhone').value.trim();
+    const vehicleType = document.getElementById('bookVehicleType')?.value || 'صالون';
     const location = document.getElementById('bookLocation').value.trim();
     const plate = document.getElementById('bookPlate').value.trim();
+    const notes = document.getElementById('bookNotes')?.value.trim() || '';
 
     const ok1 = validateField('bookName', 'errName', name.length >= 2);
     const ok2 = validateField('bookPhone', 'errPhone', phone.replace(/[^\d]/g, '').length >= 8);
@@ -557,21 +636,64 @@
       return;
     }
 
-    const message = composeBookingMessage();
-    const waUrl = buildWaUrl(message);
+    const pkg = getSelectedPackageDetails();
+    const submitBtn = document.getElementById('submitWaBtn');
+    const submitLabel = submitBtn?.querySelector('span');
+    const originalLabel = submitLabel?.textContent || 'تأكيد الحجز عبر واتساب';
 
-    const feedback = document.getElementById('bookingFeedback');
-    if (feedback) {
-      feedback.innerHTML = `
-        <strong>تم تجهيز طلب الحجز بنجاح!</strong><br/>
-        سيتم فتح محادثة واتساب الآن. إذا لم تفتح تلقائياً،
-        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">اضغط هنا لإرسال الحجز مباشرة عبر واتساب</a>.
-      `;
-      feedback.classList.add('visible');
+    if (submitBtn) submitBtn.disabled = true;
+    if (submitLabel) submitLabel.textContent = 'جاري حفظ الحجز وتحويلك لواتساب...';
+
+    const bookingPayload = {
+      customerName: name,
+      phone,
+      vehicleType,
+      packageId: pkg.id,
+      packageName: pkg.name,
+      packagePrice: pkg.price,
+      packagePriceNumeric: pkg.priceNumeric,
+      packageSummary: pkg.label,
+      location,
+      plateNumber: plate,
+      notes,
+      bookingTime: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      status: 'جديد',
+      source: 'website'
+    };
+
+    try {
+      const saveResult = await saveBookingToFirestore(bookingPayload);
+      const baseMessage = composeBookingMessage();
+      const fullMessage = saveResult.saved && saveResult.id
+        ? `${baseMessage}\n🆔 رقم مرجع الطلب: ${saveResult.id.slice(0, 8).toUpperCase()}`
+        : baseMessage;
+      const waUrl = buildWaUrl(fullMessage);
+
+      const feedback = document.getElementById('bookingFeedback');
+      if (feedback) {
+        const dbStatusLine = saveResult.saved && saveResult.id
+          ? `تم حفظ طلبك في نظام الحجوزات بنجاح (رقم المرجع: <bdi dir="ltr" class="num">${escapeHtml(saveResult.id.slice(0, 8).toUpperCase())}</bdi>).<br/>`
+          : '';
+        feedback.innerHTML = `
+          <strong>تم تجهيز طلب الحجز بنجاح!</strong><br/>
+          ${dbStatusLine}
+          سيتم فتح محادثة واتساب الآن. إذا لم تفتح تلقائياً،
+          <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">اضغط هنا لإرسال الحجز مباشرة عبر واتساب</a>.
+        `;
+        feedback.classList.add('visible');
+      }
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      showToast(
+        saveResult.saved
+          ? 'تم حفظ الحجز بنجاح وجاري تحويلك إلى واتساب...'
+          : 'تم تجهيز الحجز وجاري تحويلك إلى واتساب...'
+      );
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitLabel) submitLabel.textContent = originalLabel;
     }
-
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-    showToast('جاري تحويلك إلى واتساب لإرسال الحجز...');
   }
 
   async function copyBookingMessage() {
@@ -801,7 +923,7 @@
     const suvPrice = Number(document.getElementById('setSuvPrice').value);
 
     if (waDigits.length < 9) {
-      showToast('يرجى إدخال رقم واتساب صحيح مع رمز الدولة (مثال: 971501234567)');
+      showToast('يرجى إدخال رقم واتساب صحيح مع رمز الدولة (مثال: 971501541534)');
       return;
     }
     if (!Number.isFinite(salonPrice) || salonPrice <= 0 || !Number.isFinite(suvPrice) || suvPrice <= 0) {
