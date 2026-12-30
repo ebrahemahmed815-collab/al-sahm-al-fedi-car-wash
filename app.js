@@ -6,9 +6,24 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
 import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported
+} from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-analytics.js';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut
+} from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
+import {
   getFirestore,
   collection,
   addDoc,
+  getDocs,
+  doc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
 
@@ -23,9 +38,16 @@ const firebaseConfig = {
 };
 
 let db = null;
+let auth = null;
 try {
   const firebaseApp = initializeApp(firebaseConfig);
   db = getFirestore(firebaseApp);
+  auth = getAuth(firebaseApp);
+  isAnalyticsSupported()
+    .then((supported) => {
+      if (supported) getAnalytics(firebaseApp);
+    })
+    .catch(() => {});
 } catch (err) {
   console.warn('Firebase initialization warning:', err);
 }
@@ -145,12 +167,24 @@ try {
     ]
   };
 
+  const BOOKING_STATUSES = ['جديد', 'مؤكد', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+
   let state = loadState();
   let currentView = 'main';
   let activeOfferFilter = 'الكل';
   let editingOfferId = null;
   let pendingDeleteId = null;
   let pendingResetConfirm = false;
+
+  // Admin Auth & Firestore Bookings State
+  let currentUser = null;
+  let authResolved = false;
+  let activeAdminTab = 'bookings';
+  let bookings = [];
+  let bookingsLoading = false;
+  let bookingsUnsubscribe = null;
+  let pendingDeleteBookingId = null;
+  const updatingBookingIds = new Set();
 
   // ---------- Helpers ----------
   function deepClone(obj) {
@@ -234,26 +268,35 @@ try {
   }
 
   // ---------- View Switching ----------
-  function switchView(viewName, scrollTargetId) {
+  function switchView(viewName, scrollTargetId, dashTab) {
     currentView = viewName;
     const mainView = document.getElementById('mainView');
     const dashView = document.getElementById('dashboardView');
 
     if (viewName === 'dashboard') {
+      if (dashTab === 'bookings' || dashTab === 'offers') {
+        activeAdminTab = dashTab;
+      }
       mainView.classList.add('hidden');
       dashView.classList.remove('hidden');
+      if (window.location.hash !== '#admin' && window.location.hash !== '#dashboard') {
+        window.history.replaceState(null, '', '#admin');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      renderDashboard();
+      syncAdminAuthView();
     } else {
       dashView.classList.add('hidden');
       mainView.classList.remove('hidden');
-      if (scrollTargetId) {
+      if (window.location.hash === '#admin' || window.location.hash === '#dashboard') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      if (scrollTargetId && scrollTargetId !== 'hero') {
         requestAnimationFrame(() => {
           const target = document.getElementById(scrollTargetId);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
     }
 
@@ -392,7 +435,7 @@ try {
           <button type="button" class="btn btn-silver-outline btn-sm" id="emptyOpenDashBtn">إضافة عرض جديد من لوحة العروض</button>
         </div>
       `;
-      document.getElementById('emptyOpenDashBtn')?.addEventListener('click', () => switchView('dashboard'));
+      document.getElementById('emptyOpenDashBtn')?.addEventListener('click', () => switchView('dashboard', null, 'offers'));
       return;
     }
 
@@ -549,7 +592,7 @@ try {
     if (!db) return { saved: false, id: null, reason: 'unavailable' };
     try {
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('firestore-timeout')), 4000)
+        setTimeout(() => reject(new Error('firestore-timeout')), 6000)
       );
       const writePromise = addDoc(collection(db, 'bookings'), bookingData);
       const docRef = await Promise.race([writePromise, timeoutPromise]);
@@ -979,6 +1022,576 @@ try {
     reader.readAsText(file);
   }
 
+  // ---------- Firebase Auth & Firestore Bookings Admin ----------
+  function getAuthErrorMessage(err) {
+    const code = err?.code || '';
+    switch (code) {
+      case 'auth/invalid-email':
+        return 'صيغة البريد الإلكتروني غير صحيحة.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      case 'auth/user-disabled':
+        return 'تم تعطيل حساب المشرف هذا من Firebase.';
+      case 'auth/too-many-requests':
+        return 'تم تجاوز عدد المحاولات المسموحة. يرجى الانتظار قليلاً ثم المحاولة مجدداً.';
+      case 'auth/network-request-failed':
+        return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+      case 'auth/operation-not-allowed':
+        return 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في Firebase Console (Authentication → Sign-in method).';
+      default:
+        return `تعذر تسجيل الدخول (${code || 'خطأ غير متوقع'}).`;
+    }
+  }
+
+  function getFirestoreErrorMessage(err, actionLabel) {
+    const code = err?.code || '';
+    if (code === 'permission-denied') {
+      return `لا تملك صلاحية ${actionLabel} الحجوزات. يرجى التحقق من قواعد الأمان (Firestore Rules) في Firebase Console.`;
+    }
+    if (code === 'unavailable' || code === 'deadline-exceeded') {
+      return `تعذر الاتصال بقاعدة البيانات Firestore أثناء ${actionLabel} الحجوزات. تحقق من الإنترنت وحاول مجدداً.`;
+    }
+    return `حدث خطأ أثناء ${actionLabel} الحجوزات (${code || err?.message || 'error'}).`;
+  }
+
+  function getBookingTimestampMs(b) {
+    const created = b?.createdAt;
+    if (created && typeof created.toMillis === 'function') {
+      return created.toMillis();
+    }
+    if (created && typeof created.seconds === 'number') {
+      return created.seconds * 1000;
+    }
+    if (b?.bookingTime) {
+      const parsed = Date.parse(b.bookingTime);
+      if (!Number.isNaN(parsed)) return parsed;
+    }
+    return 0;
+  }
+
+  function formatBookingDate(b) {
+    const ms = getBookingTimestampMs(b);
+    if (!ms) return 'تاريخ غير محدد';
+    try {
+      return new Intl.DateTimeFormat('ar-AE', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Dubai'
+      }).format(new Date(ms));
+    } catch (err) {
+      return new Date(ms).toLocaleString();
+    }
+  }
+
+  function getBookingStatusClass(status) {
+    switch (status) {
+      case 'مؤكد':
+        return 'status-confirmed';
+      case 'قيد التنفيذ':
+        return 'status-progress';
+      case 'مكتمل':
+        return 'status-done';
+      case 'ملغي':
+        return 'status-cancelled';
+      case 'جديد':
+      default:
+        return 'status-new';
+    }
+  }
+
+  function normalizeCustomerWhatsapp(phone) {
+    let digits = String(phone || '').replace(/[^\d]/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    else if (digits.startsWith('05') && digits.length === 10) digits = `971${digits.slice(1)}`;
+    else if (digits.startsWith('5') && digits.length === 9) digits = `971${digits}`;
+    return digits;
+  }
+
+  function sortBookingsList(list) {
+    return list.slice().sort((a, b) => getBookingTimestampMs(b) - getBookingTimestampMs(a));
+  }
+
+  function setBookingsError(message) {
+    const el = document.getElementById('bookingsErrorBanner');
+    if (!el) return;
+    if (!message) {
+      el.textContent = '';
+      el.classList.add('hidden');
+      return;
+    }
+    el.textContent = message;
+    el.classList.remove('hidden');
+  }
+
+  function setBookingsSyncStatus(label, tone) {
+    const el = document.getElementById('bookingsSyncStatus');
+    if (!el) return;
+    el.textContent = label;
+    el.classList.remove('sync-live', 'sync-error');
+    if (tone === 'live') el.classList.add('sync-live');
+    if (tone === 'error') el.classList.add('sync-error');
+  }
+
+  function setAdminTab(tabName) {
+    activeAdminTab = tabName === 'offers' ? 'offers' : 'bookings';
+    const tabBookings = document.getElementById('adminTabBookings');
+    const tabOffers = document.getElementById('adminTabOffers');
+
+    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-admin-tab-btn') === activeAdminTab;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', String(isMatch));
+    });
+
+    if (tabBookings) tabBookings.classList.toggle('hidden', activeAdminTab !== 'bookings');
+    if (tabOffers) tabOffers.classList.toggle('hidden', activeAdminTab !== 'offers');
+
+    if (activeAdminTab === 'offers') {
+      renderDashboard();
+    } else {
+      renderAdminBookings();
+    }
+  }
+
+  function syncAdminAuthView() {
+    const loadingEl = document.getElementById('adminAuthLoading');
+    const loginEl = document.getElementById('adminLoginSection');
+    const contentEl = document.getElementById('adminDashboardContent');
+    const emailEl = document.getElementById('adminUserEmail');
+
+    if (!authResolved && auth) {
+      loadingEl?.classList.remove('hidden');
+      loginEl?.classList.add('hidden');
+      contentEl?.classList.add('hidden');
+      return;
+    }
+
+    loadingEl?.classList.add('hidden');
+
+    if (!currentUser) {
+      loginEl?.classList.remove('hidden');
+      contentEl?.classList.add('hidden');
+      if (emailEl) emailEl.textContent = '—';
+      return;
+    }
+
+    loginEl?.classList.add('hidden');
+    contentEl?.classList.remove('hidden');
+    if (emailEl) emailEl.textContent = currentUser.email || 'مشرف';
+    setAdminTab(activeAdminTab);
+  }
+
+  function stopBookingsSubscription() {
+    if (typeof bookingsUnsubscribe === 'function') {
+      bookingsUnsubscribe();
+      bookingsUnsubscribe = null;
+    }
+  }
+
+  function subscribeToBookings() {
+    stopBookingsSubscription();
+    if (!db || !currentUser) return;
+
+    bookingsLoading = true;
+    setBookingsError('');
+    setBookingsSyncStatus('جاري التحميل...');
+    renderAdminBookings();
+
+    try {
+      const bookingsCol = collection(db, 'bookings');
+      bookingsUnsubscribe = onSnapshot(
+        bookingsCol,
+        (snapshot) => {
+          bookingsLoading = false;
+          bookings = sortBookingsList(
+            snapshot.docs.map((snap) => ({ id: snap.id, ...snap.data() }))
+          );
+          setBookingsError('');
+          setBookingsSyncStatus('مباشر • متزامن', 'live');
+          renderAdminBookings();
+        },
+        (err) => {
+          bookingsLoading = false;
+          console.warn('Firestore bookings listener error:', err);
+          setBookingsSyncStatus('تعذر المزامنة', 'error');
+          setBookingsError(getFirestoreErrorMessage(err, 'جلب'));
+          renderAdminBookings();
+        }
+      );
+    } catch (err) {
+      bookingsLoading = false;
+      setBookingsSyncStatus('تعذر الاتصال', 'error');
+      setBookingsError(getFirestoreErrorMessage(err, 'جلب'));
+      renderAdminBookings();
+    }
+  }
+
+  async function refreshBookingsManually() {
+    if (!db || !currentUser) return;
+    const btn = document.getElementById('refreshBookingsBtn');
+    if (btn) btn.disabled = true;
+    setBookingsSyncStatus('جاري التحديث...');
+    setBookingsError('');
+
+    try {
+      const snap = await getDocs(collection(db, 'bookings'));
+      bookings = sortBookingsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setBookingsSyncStatus('مباشر • متزامن', 'live');
+      renderAdminBookings();
+      showToast('تم تحديث قائمة الحجوزات بنجاح');
+      if (!bookingsUnsubscribe) subscribeToBookings();
+    } catch (err) {
+      console.warn('Firestore manual refresh error:', err);
+      setBookingsSyncStatus('تعذر التحديث', 'error');
+      setBookingsError(getFirestoreErrorMessage(err, 'تحديث'));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function updateBookingStatus(bookingId, newStatus) {
+    if (!db || !currentUser || !bookingId) return;
+    const booking = bookings.find((b) => b.id === bookingId);
+    if (!booking || booking.status === newStatus) return;
+
+    updatingBookingIds.add(bookingId);
+    setBookingsError('');
+    renderAdminBookings();
+
+    try {
+      await updateDoc(doc(db, 'bookings', bookingId), {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
+        updatedBy: currentUser.email || currentUser.uid
+      });
+      booking.status = newStatus;
+      showToast(`تم تحديث حالة الحجز إلى: ${newStatus}`);
+    } catch (err) {
+      console.warn('Firestore status update error:', err);
+      setBookingsError(getFirestoreErrorMessage(err, 'تحديث حالة'));
+      showToast('تعذر تحديث حالة الحجز');
+    } finally {
+      updatingBookingIds.delete(bookingId);
+      renderAdminBookings();
+    }
+  }
+
+  async function deleteBooking(bookingId) {
+    if (!db || !currentUser || !bookingId) return;
+    updatingBookingIds.add(bookingId);
+    setBookingsError('');
+    renderAdminBookings();
+
+    try {
+      await deleteDoc(doc(db, 'bookings', bookingId));
+      bookings = bookings.filter((b) => b.id !== bookingId);
+      pendingDeleteBookingId = null;
+      showToast('تم حذف الحجز بنجاح');
+    } catch (err) {
+      console.warn('Firestore delete booking error:', err);
+      setBookingsError(getFirestoreErrorMessage(err, 'حذف'));
+      showToast('تعذر حذف الحجز');
+    } finally {
+      updatingBookingIds.delete(bookingId);
+      renderAdminBookings();
+    }
+  }
+
+  function renderAdminBookings() {
+    const totalCount = bookings.length;
+    const newCount = bookings.filter((b) => (b.status || 'جديد') === 'جديد').length;
+    const activeCount = bookings.filter((b) => b.status === 'مؤكد' || b.status === 'قيد التنفيذ').length;
+    const doneCount = bookings.filter((b) => b.status === 'مكتمل').length;
+
+    const elTotal = document.getElementById('statBookingsTotal');
+    const elNew = document.getElementById('statBookingsNew');
+    const elActive = document.getElementById('statBookingsActive');
+    const elDone = document.getElementById('statBookingsDone');
+    const elBadge = document.getElementById('adminNewBookingsBadge');
+
+    if (elTotal) elTotal.textContent = String(totalCount);
+    if (elNew) elNew.textContent = String(newCount);
+    if (elActive) elActive.textContent = String(activeCount);
+    if (elDone) elDone.textContent = String(doneCount);
+    if (elBadge) elBadge.textContent = String(newCount);
+
+    const listEl = document.getElementById('adminBookingsList');
+    if (!listEl) return;
+
+    if (bookingsLoading && bookings.length === 0) {
+      listEl.innerHTML = '<div class="offers-empty">جاري تحميل الحجوزات من Cloud Firestore...</div>';
+      return;
+    }
+
+    const queryText = (document.getElementById('bookingsSearch')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('bookingsStatusFilter')?.value || 'الكل';
+
+    const filtered = bookings.filter((b) => {
+      const bStatus = b.status || 'جديد';
+      const matchStatus = statusFilter === 'الكل' || bStatus === statusFilter;
+      if (!matchStatus) return false;
+      if (!queryText) return true;
+      const haystack = [
+        b.id,
+        b.customerName,
+        b.phone,
+        b.vehicleType,
+        b.packageName,
+        b.packageSummary,
+        b.location,
+        b.plateNumber,
+        b.notes,
+        bStatus
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(queryText);
+    });
+
+    if (bookings.length === 0) {
+      listEl.innerHTML = '<div class="offers-empty">لا توجد حجوزات مسجلة في قاعدة البيانات حالياً.</div>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="offers-empty">لا توجد حجوزات مطابقة للبحث أو الفلتر المحدد.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((b) => {
+        const status = b.status || 'جديد';
+        const statusClass = getBookingStatusClass(status);
+        const refId = String(b.id || '').slice(0, 8).toUpperCase();
+        const isConfirming = pendingDeleteBookingId === b.id;
+        const isBusy = updatingBookingIds.has(b.id);
+        const waDigits = normalizeCustomerWhatsapp(b.phone);
+        const waReplyText = `مرحباً ${b.customerName || ''}، بخصوص حجز غسيل السيارة من شركة السهم الفضي (مرجع: ${refId})، حالة طلبك الحالية هي: ${status}.`;
+        const waHref = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waReplyText)}` : '';
+        const telHref = waDigits ? `tel:+${waDigits}` : '';
+        const packageLabel = b.packageSummary || b.packageName || 'غير محدد';
+        const statusOptions = BOOKING_STATUSES.includes(status)
+          ? BOOKING_STATUSES
+          : [status, ...BOOKING_STATUSES];
+
+        return `
+        <article class="booking-admin-card ${isBusy ? 'is-busy' : ''}">
+          <div class="booking-admin-head">
+            <div class="booking-admin-title-group">
+              <div class="booking-admin-name">${escapeHtml(b.customerName || 'عميل بدون اسم')}</div>
+              <div class="booking-admin-sub">
+                <span class="booking-ref-badge num">#${escapeHtml(refId)}</span>
+                <span>•</span>
+                <span>${escapeHtml(formatBookingDate(b))}</span>
+              </div>
+            </div>
+            <span class="status-pill ${statusClass}">${escapeHtml(status)}</span>
+          </div>
+
+          <div class="booking-admin-grid">
+            <div class="booking-meta-cell">
+              <span class="booking-meta-label">رقم الهاتف</span>
+              ${
+                telHref
+                  ? `<a href="${escapeHtml(telHref)}" class="booking-meta-val num booking-meta-link">${escapeHtml(b.phone || '—')}</a>`
+                  : `<span class="booking-meta-val num">${escapeHtml(b.phone || '—')}</span>`
+              }
+            </div>
+            <div class="booking-meta-cell">
+              <span class="booking-meta-label">السيارة ورقم اللوحة</span>
+              <span class="booking-meta-val">
+                ${escapeHtml(b.vehicleType || '—')}
+                <span class="booking-plate-chip ltr">${escapeHtml(b.plateNumber || '—')}</span>
+              </span>
+            </div>
+            <div class="booking-meta-cell">
+              <span class="booking-meta-label">الباقة / العرض</span>
+              <span class="booking-meta-val" style="color: var(--gold-bright);">${escapeHtml(packageLabel)}</span>
+            </div>
+            <div class="booking-meta-cell">
+              <span class="booking-meta-label">الموقع في دبي</span>
+              <span class="booking-meta-val">${escapeHtml(b.location || '—')}</span>
+            </div>
+            ${
+              b.notes
+                ? `
+                  <div class="booking-meta-cell booking-meta-full">
+                    <span class="booking-meta-label">رقم الموقف / ملاحظات العميل</span>
+                    <span class="booking-meta-val">${escapeHtml(b.notes)}</span>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+
+          <div class="booking-admin-actions">
+            <label class="booking-status-control">
+              <span>تعديل الحالة:</span>
+              <select class="select booking-status-select" data-booking-status="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>
+                ${statusOptions
+                  .map(
+                    (opt) =>
+                      `<option value="${escapeHtml(opt)}" ${opt === status ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </label>
+
+            <div class="booking-action-btns">
+              ${
+                waHref
+                  ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">
+                      <svg><use href="#waIcon"></use></svg>
+                      <span>واتساب</span>
+                    </a>`
+                  : ''
+              }
+              ${
+                isConfirming
+                  ? `
+                    <button type="button" class="btn btn-danger-ghost btn-sm" data-booking-confirm-del="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>تأكيد الحذف</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-booking-cancel-del ${isBusy ? 'disabled' : ''}>إلغاء</button>
+                  `
+                  : `<button type="button" class="btn btn-danger-ghost btn-sm" data-booking-del="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>حذف</button>`
+              }
+            </div>
+          </div>
+        </article>
+      `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-booking-status]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const id = select.getAttribute('data-booking-status');
+        updateBookingStatus(id, select.value);
+      });
+    });
+
+    listEl.querySelectorAll('[data-booking-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pendingDeleteBookingId = btn.getAttribute('data-booking-del');
+        renderAdminBookings();
+      });
+    });
+
+    listEl.querySelectorAll('[data-booking-cancel-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pendingDeleteBookingId = null;
+        renderAdminBookings();
+      });
+    });
+
+    listEl.querySelectorAll('[data-booking-confirm-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deleteBooking(btn.getAttribute('data-booking-confirm-del'));
+      });
+    });
+  }
+
+  async function handleAdminLoginSubmit(e) {
+    e.preventDefault();
+    const errorEl = document.getElementById('adminLoginError');
+    const emailInput = document.getElementById('adminEmail');
+    const passInput = document.getElementById('adminPassword');
+    const submitBtn = document.getElementById('adminLoginBtn');
+    const submitLabel = submitBtn?.querySelector('span');
+
+    const showLoginError = (msg) => {
+      if (!errorEl) return;
+      errorEl.textContent = msg;
+      errorEl.classList.remove('hidden');
+    };
+
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.classList.add('hidden');
+    }
+
+    if (!auth) {
+      showLoginError('خدمة Firebase Authentication غير مهيأة حالياً.');
+      return;
+    }
+
+    const email = (emailInput?.value || '').trim();
+    const password = passInput?.value || '';
+
+    if (!email || !password) {
+      showLoginError('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+      return;
+    }
+
+    const originalLabel = submitLabel?.textContent || 'تسجيل الدخول إلى لوحة الإدارة';
+    if (submitBtn) submitBtn.disabled = true;
+    if (submitLabel) submitLabel.textContent = 'جاري التحقق وتسجيل الدخول...';
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      if (passInput) passInput.value = '';
+      showToast('تم تسجيل دخول المشرف بنجاح');
+    } catch (err) {
+      console.warn('Admin sign-in error:', err);
+      showLoginError(getAuthErrorMessage(err));
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitLabel) submitLabel.textContent = originalLabel;
+    }
+  }
+
+  async function handleAdminLogout() {
+    if (!auth) return;
+    try {
+      stopBookingsSubscription();
+      await signOut(auth);
+      showToast('تم تسجيل الخروج بنجاح');
+    } catch (err) {
+      console.warn('Admin sign-out error:', err);
+      showToast('حدث خطأ أثناء تسجيل الخروج');
+    }
+  }
+
+  function initFirebaseAuthListener() {
+    if (!auth) {
+      authResolved = true;
+      syncAdminAuthView();
+      return;
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      authResolved = true;
+      currentUser = user || null;
+
+      if (currentUser) {
+        subscribeToBookings();
+      } else {
+        stopBookingsSubscription();
+        bookings = [];
+        bookingsLoading = false;
+        pendingDeleteBookingId = null;
+        updatingBookingIds.clear();
+        setBookingsError('');
+        setBookingsSyncStatus('غير متصل');
+      }
+
+      if (currentView === 'dashboard') {
+        syncAdminAuthView();
+      }
+    });
+  }
+
+  function handleRouteHash() {
+    const hash = (window.location.hash || '').toLowerCase();
+    if (hash === '#admin' || hash === '#dashboard') {
+      switchView('dashboard');
+    } else if (currentView === 'dashboard') {
+      switchView('main', 'hero');
+    }
+  }
+
   function syncAllViews() {
     saveState();
     syncContactLinks();
@@ -986,7 +1599,7 @@ try {
     renderOffersSection();
     populateBookingPackageOptions();
     updateWhatsAppPreview();
-    if (currentView === 'dashboard') {
+    if (currentView === 'dashboard' && currentUser && activeAdminTab === 'offers') {
       renderDashboard();
     }
   }
@@ -1003,13 +1616,17 @@ try {
       { passive: true }
     );
 
+    // Hash routing for #admin
+    window.addEventListener('hashchange', handleRouteHash);
+
     // Navigation buttons
     document.querySelectorAll('[data-go]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
         const target = el.getAttribute('data-go');
         if (target === 'dashboard') {
-          switchView('dashboard');
+          const dashTab = el.getAttribute('data-dash-tab') || 'bookings';
+          switchView('dashboard', null, dashTab);
         } else {
           switchView('main', target);
         }
@@ -1069,6 +1686,28 @@ try {
     document.getElementById('copyMsgBtn')?.addEventListener('click', copyBookingMessage);
     document.getElementById('copyPreviewBtn')?.addEventListener('click', copyBookingMessage);
 
+    // Admin Auth controls
+    document.getElementById('adminLoginForm')?.addEventListener('submit', handleAdminLoginSubmit);
+    document.getElementById('adminLoginBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
+    document.getElementById('adminLogoutBtn')?.addEventListener('click', handleAdminLogout);
+    document.getElementById('toggleAdminPassword')?.addEventListener('click', () => {
+      const passInput = document.getElementById('adminPassword');
+      if (!passInput) return;
+      passInput.type = passInput.type === 'password' ? 'text' : 'password';
+    });
+
+    // Admin tabs
+    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setAdminTab(btn.getAttribute('data-admin-tab-btn'));
+      });
+    });
+
+    // Bookings management controls
+    document.getElementById('bookingsSearch')?.addEventListener('input', renderAdminBookings);
+    document.getElementById('bookingsStatusFilter')?.addEventListener('change', renderAdminBookings);
+    document.getElementById('refreshBookingsBtn')?.addEventListener('click', refreshBookingsManually);
+
     // Dashboard controls
     document.getElementById('dashBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
     document.getElementById('quickSettingsForm')?.addEventListener('submit', handleQuickSettingsSave);
@@ -1109,6 +1748,11 @@ try {
   function init() {
     syncAllViews();
     bindEvents();
+    initFirebaseAuthListener();
+    const hash = (window.location.hash || '').toLowerCase();
+    if (hash === '#admin' || hash === '#dashboard') {
+      switchView('dashboard', null, 'bookings');
+    }
   }
 
   if (document.readyState === 'loading') {
