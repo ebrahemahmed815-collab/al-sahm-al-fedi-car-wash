@@ -1,0 +1,55 @@
+{
+  "id": "./",
+  "name": "السهم الفضي لغسيل السيارات في المواقف",
+  "short_name": "السهم الفضي",
+  "description": "خدمات غسيل وتلميع السيارات في المواقف بدبي أينما كنت — AL SAHM AL FEDI PARKING CAR WASHING. يعمل بلا إنترنت في المواقف السفلية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070709",
+  "theme_color": "#070709",
+  "categories": ["automotive", "lifestyle", "business"],
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logo-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "احجز غسيلك الآن",
+      "short_name": "حجز",
+      "url": "./#booking",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "تتبع الطلب",
+      "short_name": "تتبع",
+      "url": "./#track",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "لوحة الإدارة والعمال",
+      "short_name": "الإدارة",
+      "url": "./#admin",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

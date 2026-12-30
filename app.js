@@ -1,7 +1,8 @@
 /* ==========================================================================
    السهم الفضي لغسيل السيارات في المواقف — دبي
-   AL SAHM AL FEDI PARKING CAR WASHING
-   Interactive State, Firebase Firestore Bookings, Smart WhatsApp & Offers Dashboard
+   AL SAHM AL FEDI PARKING CAR WASHING — Ultimate Maximum Free-Tier Edition
+   Commercial License: 1386653 | WhatsApp: 971501541534
+   Super Admin: ebrahemahmed815@gmail.com
    ========================================================================== */
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
@@ -13,18 +14,22 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 import {
   getFirestore,
   collection,
   addDoc,
+  setDoc,
+  getDoc,
   getDocs,
   doc,
   updateDoc,
   deleteDoc,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  enableIndexedDbPersistence
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -43,6 +48,7 @@ try {
   const firebaseApp = initializeApp(firebaseConfig);
   db = getFirestore(firebaseApp);
   auth = getAuth(firebaseApp);
+  enableIndexedDbPersistence(db).catch(() => {});
   isAnalyticsSupported()
     .then((supported) => {
       if (supported) getAnalytics(firebaseApp);
@@ -55,181 +61,690 @@ try {
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'al_sahm_al_fedi_state_v2';
+  const SUPER_ADMIN_EMAIL = 'ebrahemahmed815@gmail.com';
   const OFFICIAL_LICENSE = '1386653';
+  const STORAGE_KEY = 'al_sahm_al_fedi_ultimate_v3';
+  const DRAFTS_KEY = 'al_sahm_offline_drafts_v1';
+  const PROFILE_KEY = 'al_sahm_saved_profile_v1';
+  const WELCOME_SEEN_KEY = 'al_sahm_welcome_dismissed_v1';
+  const RATE_KEY = 'al_sahm_last_submit_ts';
+
+  const STAGES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل'];
+  const ALL_STATUSES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+
+  const STAGE_LABELS_EN = {
+    'جديد': 'New',
+    'مؤكد': 'Confirmed',
+    'في الطريق': 'On the Way',
+    'قيد التنفيذ': 'Washing',
+    'مكتمل': 'Completed',
+    'ملغي': 'Cancelled'
+  };
 
   const DEFAULT_STATE = {
+    lang: 'ar',
     whatsappNumber: '971501541534',
     displayPhone: '+971 50 154 1534',
     commercialLicense: OFFICIAL_LICENSE,
-    workingHours: 'يومياً من 7:00 صباحاً حتى 11:00 مساءً',
-    corePackages: {
-      salon: {
-        id: 'core-salon',
-        title: 'باقة الغسيل العادي - صالون (Sedan)',
-        enTitle: 'Standard Wash — Sedan',
-        tag: 'الأكثر اختياراً للسيارات الصغيرة',
-        price: 60,
-        currency: 'درهم إماراتي',
-        vehicleType: 'صالون',
-        features: [
-          'غسيل داخلي وخارجي شامل بمواد آمنة ومتوازنة الحموضة على الطلاء',
-          'تنظيف كامل للمقصورة والمقاعد والكونسول',
-          'تعطير المقصورة بعطر فاخر يدوم طويلاً',
-          'تلميع الإطارات والجنوط بملمع احترافي غير دهني'
-        ]
-      },
-      suv: {
-        id: 'core-suv',
-        title: 'باقة الغسيل العادي - دفع رباعي / الفورويل (SUV / 4x4)',
-        enTitle: 'Standard Wash — SUV / 4x4',
-        tag: 'مخصصة لسيارات الدفع الرباعي',
-        price: 70,
-        currency: 'درهم إماراتي',
-        vehicleType: 'دفع رباعي',
-        features: [
-          'غسيل داخلي وخارجي شامل مخصص للأبعاد الكبيرة والأسطح المرتفعة',
-          'تنظيف كامل للمقصورة الواسعة وصفوف المقاعد',
-          'تعطير المقصورة بعطر فاخر يدوم طويلاً',
-          'تلميع الإطارات والجنوط بملمع احترافي مقاوم للغبار'
-        ]
-      }
+    mbankIban: 'AE000000000000000000000',
+    weatherAlert: {
+      active: false,
+      ar: 'تنبيه غبار وحرارة في دبي اليوم — نوصي بباقة حماية السيراميك واللمعان.',
+      en: 'Dubai Dust & Heat Alert today — We recommend Ceramic Gloss Protection.'
     },
+    emailJs: { serviceId: '', templateId: '', publicKey: '' },
+    soundAlert: true,
+    loyaltyTarget: 5,
+    dubaiZones: [
+      'دبي مارينا',
+      'داون تاون دبي',
+      'الخليج التجاري',
+      'أبراج بحيرات جميرا JLT',
+      'نخلة جميرا',
+      'جميرا',
+      'البرشاء',
+      'دبي هيلز',
+      'مردف',
+      'ديرة',
+      'DIFC'
+    ],
+    subAdmins: [],
+    corePackages: [
+      {
+        id: 'pkg-sedan',
+        titleAr: 'غسيل عادي — صالون',
+        titleEn: 'Standard Wash — Sedan',
+        tagAr: 'اقتصادية',
+        tagEn: 'Essential',
+        price: 60,
+        vehicleType: 'صالون',
+        img: 'assets/sedan.jpg',
+        featured: false,
+        featuresAr: ['غسيل داخلي وخارجي متكامل', 'تلميع الإطارات والجنوط', 'تعطير المقصورة بعطر فاخر'],
+        featuresEn: ['Full exterior & interior wash', 'Tire & rim dressing', 'Signature cabin fragrance']
+      },
+      {
+        id: 'pkg-suv',
+        titleAr: 'غسيل عادي — دفع رباعي',
+        titleEn: 'Standard Wash — SUV / 4x4',
+        tagAr: 'الأكثر طلباً',
+        tagEn: 'Popular',
+        price: 70,
+        vehicleType: 'دفع رباعي',
+        img: 'assets/suv.jpg',
+        featured: true,
+        featuresAr: ['غسيل شامل لسيارات 4x4 و SUV', 'تنظيف صفوف المقاعد والدواسات', 'تلميع الإطارات وتعطير المقصورة'],
+        featuresEn: ['Complete SUV / 4x4 wash', 'Deep mats & multi-row cabin clean', 'Tire shine & cabin perfume']
+      },
+      {
+        id: 'pkg-gloss',
+        titleAr: 'غسيل + شمع ولمعان سريع',
+        titleEn: 'Express Wax & Gloss Wash',
+        tagAr: 'حماية يومية',
+        tagEn: 'Daily Shield',
+        price: 120,
+        vehicleType: 'الكل',
+        img: 'assets/hero.jpg',
+        featured: false,
+        featuresAr: ['غسيل عميق رغوة ناعمة', 'طبقة شمع Carnauba سريعة', 'عازل خفيف للغبار والرطوبة'],
+        featuresEn: ['Gentle foam deep wash', 'Express Carnauba gloss wax', 'Light dust & humidity repellent']
+      },
+      {
+        id: 'pkg-interior',
+        titleAr: 'تنظيف داخلي عميق بالبخار',
+        titleEn: 'Deep Steam Interior Detail',
+        tagAr: 'تعقيم كامل',
+        tagEn: 'Sanitized',
+        price: 180,
+        vehicleType: 'الكل',
+        img: 'assets/interior.jpg',
+        featured: false,
+        featuresAr: ['تعقيم المقاعد والسقف بالبخار', 'إزالة البقع والروائح العالقة', 'ترطيب التابلوه والبلاستيك'],
+        featuresEn: ['Steam sanitization for seats & roof', 'Stain & odor removal', 'Dashboard & trim conditioning']
+      },
+      {
+        id: 'pkg-ceramic',
+        titleAr: 'حماية سيراميك سبراي ضد الشمس',
+        titleEn: 'UV Ceramic Spray Protection',
+        tagAr: 'لشمس دبي',
+        tagEn: 'Dubai Sun',
+        price: 260,
+        vehicleType: 'الكل',
+        img: 'assets/sedan.jpg',
+        featured: true,
+        featuresAr: ['غسيل + إزالة شوائب الطلاء', 'طبقة سيراميك سبراي مقاومة UV', 'لمعة مرآوية وطرد للمياه والغبار'],
+        featuresEn: ['Decontamination wash', 'UV-resistant ceramic spray coat', 'Mirror gloss & hydrophobic layer']
+      },
+      {
+        id: 'pkg-vip',
+        titleAr: 'باقة VIP الملكية الشاملة',
+        titleEn: 'Royal VIP Full Showroom Detail',
+        tagAr: 'فئة VIP',
+        tagEn: 'Royal VIP',
+        price: 350,
+        vehicleType: 'الكل',
+        img: 'assets/hero.jpg',
+        featured: true,
+        featuresAr: ['تفصيل داخلي وخارجي كامل', 'تلميع وحماية سيراميك + محرك', 'ترطيب جلد وتعقيم أوزون + إطارات'],
+        featuresEn: ['Full showroom interior & exterior', 'Ceramic shield + safe engine bay', 'Leather care + ozone cabin sanitize']
+      }
+    ],
+    addons: [
+      { id: 'add-engine', titleAr: 'تنظيف حجرة المحرك الآمن', titleEn: 'Safe Engine Bay Clean', descAr: 'إزالة الغبار والشحوم بمواد عازلة', descEn: 'Water-safe degrease & dress', price: 40 },
+      { id: 'add-ozone', titleAr: 'تعقيم المقصورة بالأوزون', titleEn: 'Ozone Cabin Sanitization', descAr: 'يزيل الروائح والبكتيريا تماماً', descEn: 'Removes odor & bacteria', price: 40 },
+      { id: 'add-headlight', titleAr: 'تلميع وإزالة اصفرار المصابيح', titleEn: 'Headlight Restoration', descAr: 'استعادة شفافية المصابيح الأمامية', descEn: 'Restores clear lens brightness', price: 50 },
+      { id: 'add-leather', titleAr: 'تغذية وحماية المقاعد الجلدية', titleEn: 'Leather Conditioning', descAr: 'حماية من التشققات وحرارة الشمس', descEn: 'UV protection against cracking', price: 50 }
+    ],
     offers: [
       {
-        id: 'offer-sub-salon',
-        title: 'اشتراك شهري - سيارات صالون (4 غسلات)',
+        id: 'offer-sub-4-sedan',
+        title: 'اشتراك شهري — 4 غسلات (صالون)',
         category: 'اشتراك شهري',
         vehicleType: 'صالون',
+        price: 200,
         priceText: '200 درهم',
         originalPriceText: '240 درهم',
         badge: 'وفر 40 درهم',
-        description: 'باقة شهرية عملية لسيارتك في موقف المنزل أو العمل تشمل 4 غسلات شاملة طوال الشهر.',
-        features: [
-          '4 غسلات داخلية وخارجية شاملة خلال 30 يوماً',
-          'أولوية في جدولة المواعيد داخل جميع مواقف دبي',
-          'تعطير المقصورة وتلميع الإطارات في كل زيارة',
-          'إمكانية تعديل موعد الغسيل عبر واتساب بمرونة'
-        ],
+        credits: 4,
+        description: 'محفظة 4 غسلات داخلية وخارجية صالحة 30 يوماً مع أولوية الحجز.',
+        features: ['4 غسلات شاملة خلال الشهر', 'خصم تلقائي من رصيد المحفظة', 'تعطير وتلميع الإطارات كل زيارة'],
         active: true
       },
       {
-        id: 'offer-sub-suv',
-        title: 'اشتراك شهري - دفع رباعي 4x4 / SUV (4 غسلات)',
+        id: 'offer-sub-8-suv',
+        title: 'اشتراك شهري — 8 غسلات (VIP / SUV)',
         category: 'اشتراك شهري',
         vehicleType: 'دفع رباعي',
-        priceText: '240 درهم',
-        originalPriceText: '280 درهم',
-        badge: 'وفر 40 درهم',
-        description: 'عناية شهرية متكاملة لسيارات الدفع الرباعي والعائلية أينما كانت مركونة في دبي.',
-        features: [
-          '4 غسلات شاملة داخلية وخارجية لسيارتك طوال الشهر',
-          'تلميع احترافي للإطارات وتنظيف عميق للدواسات',
-          'تعطير فاخر للمقصورة في كل زيارة',
-          'وصول مباشر لمواقف الأبراج السكنية والمكاتب'
-        ],
+        price: 440,
+        priceText: '440 درهم',
+        originalPriceText: '560 درهم',
+        badge: 'وفر 120 درهم',
+        credits: 8,
+        description: 'باقة العناية المكثفة مرتين أسبوعياً مع رصيد 8 غسلات في محفظة حسابك.',
+        features: ['8 غسلات شاملة صالحة 30 يوماً', 'أولوية وصول للمواقف والأبراج', 'إمكانية إهداء غسلة لسيارة العائلة'],
         active: true
       },
       {
-        id: 'offer-seasonal-gloss',
-        title: 'العرض الموسمي: غسيل شامل + طبقة لمعان سريعة',
+        id: 'offer-seasonal-uv',
+        title: 'عرض موسمي — غسيل + حماية شمع ضد الغبار',
         category: 'عرض موسمي',
         vehicleType: 'الكل',
+        price: 95,
         priceText: '95 درهم',
-        originalPriceText: '130 درهم',
-        badge: 'خصم موسمي',
-        description: 'احمِ طلاء سيارتك من حرارة وغبار دبي مع غسيل متكامل وطبقة شمع سريعة تعزز اللمعان.',
-        features: [
-          'متوفر لسيارات الصالون (95 درهم) والدفع الرباعي (110 درهم)',
-          'طبقة حماية ولمعان سريعة آمنة على النانو والسيراميك',
-          'تنظيف دقيق للزجاج والمرايا والجنوط',
-          'تعطير المقصورة بعطر السهم الفضي المميز'
-        ],
+        originalPriceText: '120 درهم',
+        badge: 'عرض محدود',
+        credits: 0,
+        description: 'مثالي لأجواء الغبار والحرارة في دبي للحفاظ على لمعان طلاء سيارتك.',
+        features: ['طبقة حماية شمع سريعة', 'تلميع الزجاج والجنوط', 'متاح للصالون والدفع الرباعي'],
         active: true
       },
       {
-        id: 'offer-promo-group',
-        title: 'عرض المواقف المشتركة والأساطيل (سيارتان فأكثر)',
+        id: 'offer-fleet-promo',
+        title: 'باقة الأساطيل والشركات والعائلات',
         category: 'باقة ترويجية',
         vehicleType: 'الكل',
-        priceText: 'خصم 15%',
+        price: 60,
+        priceText: 'خصم حتى 15%',
         originalPriceText: '',
-        badge: 'عرض ترويجي',
-        description: 'مثالي للعائلات والجيران والشركات عند طلب غسيل سيارتين أو أكثر في نفس الموقف والوقت.',
-        features: [
-          'يطبق الخصم فوراً على باقات الصالون والدفع الرباعي',
-          'إدارة واحدة وسريعة لسيارات العائلة أو الموظفين',
-          'فريق متنقل مجهز بالكامل للوصول لأي موقف في دبي',
-          'قابل للتخصيص للطلبات الشهرية والأسبوعية للشركات'
-        ],
+        badge: 'تلقائي',
+        credits: 0,
+        description: 'يُطبق الخصم تلقائياً داخل نموذج الحجز: 10% لسيارتين و15% لـ 3 سيارات فأكثر.',
+        features: ['فواتير ضريبية مبسطة للشركات', 'جدولة أسبوعية ثابتة', 'توثيق صور قبل/بعد لكل مركبة'],
         active: true
       }
+    ],
+    coupons: [
+      { id: 'cp-dubai10', code: 'DUBAI10', percent: 10, expiry: '2027-12-31', active: true },
+      { id: 'cp-vip20', code: 'VIP20', percent: 20, expiry: '2027-12-31', active: true }
     ]
   };
 
-  const BOOKING_STATUSES = ['جديد', 'مؤكد', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+  const I18N = {
+    ar: {
+      brand_short: 'السهم الفضي',
+      company_name_ar: 'السهم الفضي لغسيل السيارات في المواقف',
+      nav_home: 'الرئيسية',
+      nav_packages: 'الباقات',
+      nav_offers: 'الاشتراكات',
+      nav_track: 'تتبع الطلب',
+      nav_contact: 'تواصل معنا',
+      nav_booking: 'الحجز الفوري الذكي',
+      nav_account: 'حسابي / الإدارة',
+      nav_my_account: 'حسابي ومحفظة الولاء',
+      nav_worker: 'بوابة العامل الميداني',
+      nav_admin: 'لوحة الإدارة العليا',
+      cta_book_now: 'احجز الآن',
+      cta_book_wash: 'احجز غسيلك الآن',
+      cta_browse_offers: 'تصفح الاشتراكات والعروض',
+      cta_track_order: 'تتبع طلبك',
+      install_app: 'تثبيت التطبيق',
+      weather_cta: 'احجز الآن',
+      offline_banner: 'وضع عدم الاتصال (المواقف السفلية) — يتم حفظ الحجوزات محلياً ومزامنتها فور عودة الشبكة.',
+      sync_now: 'مزامنة الآن',
+      hero_title: 'خدمات غسيل وتلميع السيارات في المواقف بدبي أينما كنت',
+      hero_subtitle: 'عناية احترافية فاخرة تصل إلى موقف سيارتك في الأبراج والمكاتب والمنازل بجميع مناطق دبي، مع تتبع حي من 5 مراحل، توقيع رقمي، توثيق قبل وبعد، وفاتورة ضريبية معتمدة.',
+      trust_1_t: 'رخصة تجارية رسمية',
+      dubai_lic: 'رخصة دبي:',
+      trust_2_t: 'تغطية كافة مواقف دبي',
+      trust_2_d: 'يعمل حتى في المواقف السفلية بلا شبكة',
+      trust_3_t: 'توثيق قانوني كامل',
+      trust_3_d: 'صور قبل/بعد، توقيع رقمي وفاتورة QR',
+      apply_recommended: 'اختر الباقة المقترحة',
+      finder_kicker: 'مساعد الاختيار الذكي',
+      finder_title: 'اختر الباقة الأنسب خلال 5 ثوانٍ',
+      veh_sedan: 'صالون (Sedan)',
+      veh_suv: 'دفع رباعي (SUV / 4x4)',
+      cond_light: 'غبار خفيف / عناية دورية',
+      cond_gloss: 'بهتان طلاء / لمعان سريع',
+      cond_interior: 'بقع وروائح داخلية عميقة',
+      cond_sun: 'حماية من شمس دبي (سيراميك)',
+      cond_vip: 'تجديد شامل كالوكالة VIP',
+      use_package: 'اعتماد الباقة',
+      pricing_kicker: 'الباقات والأسعار',
+      pricing_title: '6 باقات متكاملة تبدأ من 60 إلى 350 درهم',
+      pricing_sub: 'أسعار شفافة تشمل وصول الفريق لموقف سيارتك داخل دبي مع مواد آمنة تماماً على الطلاء والنانو والسيراميك.',
+      addons_title: 'إضافات العناية المتخصصة (40 و 50 درهم)',
+      addons_sub: 'يمكنك إضافتها مباشرة من نموذج الحجز',
+      offers_kicker: 'الاشتراكات الشهرية والعروض',
+      offers_title: 'اشتراكات 4 أو 8 غسلات شهرياً بخصومات حصرية',
+      offers_sub: 'محفظة رصيد غسلات في حسابك مع خصم تلقائي للأساطيل (10% لسيارتين، 15% لـ 3 فأكثر) وكوبونات موسمية.',
+      open_wallet: 'محفظتي ورصيد الباقة',
+      filter_all: 'الكل',
+      filter_sub: 'اشتراكات شهرية',
+      filter_seasonal: 'عروض موسمية',
+      filter_promo: 'أساطيل وترويج',
+      booking_kicker: 'الحجز الفوري الذكي',
+      booking_title: 'احجز الآن مع GPS ومسح اللوحة والتوقيع الرقمي',
+      booking_sub: 'يدعم العمل بلا إنترنت في المواقف السفلية، الإدخال الصوتي، كوبونات الخصم، تحويل Mbank، وحفظ الموعد في تقويم هاتفك.',
+      quick_fill_label: 'بيانات سيارتك المحفوظة:',
+      load_profile: 'تعبئة تلقائية',
+      save_profile: 'حفظ بياناتي',
+      f_name: 'الاسم الكامل',
+      f_phone: 'رقم الهاتف',
+      f_email: 'البريد الإلكتروني (لربط الحساب والفاتورة)',
+      f_car_count: 'عدد السيارات (خصم الأساطيل التلقائي)',
+      cars_1: 'سيارة واحدة (السعر الأساسي)',
+      cars_2: 'سيارتان (خصم 10% تلقائي)',
+      cars_3: '3 سيارات (خصم 15% تلقائي)',
+      cars_4: '4 سيارات (خصم 15% تلقائي)',
+      cars_5: '5 سيارات فأكثر (خصم 15% تلقائي)',
+      f_veh_type: 'نوع السيارة',
+      f_plate: 'رقم اللوحة',
+      f_color: 'لون السيارة / الموديل',
+      f_package: 'اختيار الباقة أو الاشتراك',
+      f_addons: 'الإضافات الاختيارية (40 و 50 درهم)',
+      f_schedule_mode: 'نوع الموعد',
+      sched_now: 'فوري',
+      sched_later: 'موعد مسبق',
+      sched_weekly: 'جدول أسبوعي',
+      f_location: 'المنطقة / الموقع في دبي',
+      f_tower: 'اسم البرج / المبنى',
+      f_slot: 'رقم الموقف',
+      f_notes: 'ملاحظات إضافية (صوتياً أو نصياً)',
+      f_coupon: 'كود الخصم الموسمي / كود الدعوة',
+      apply_coupon: 'تطبيق',
+      f_payment: 'طريقة الدفع',
+      pay_cash: 'كاش عند الاستلام',
+      pay_mbank: 'تحويل بنكي (Mbank)',
+      pay_wallet: 'خصم من رصيد الباقة',
+      mbank_title: 'بنك المارية المحلي (Al Maryah Community Bank — Mbank)',
+      copy_iban: 'نسخ الآيبان',
+      send_receipt: 'إرسال الإيصال للواتساب',
+      f_before_photo: 'صورة السيارة قبل الغسيل (اختياري — للتوثيق)',
+      pick_photo: 'التقاط / اختيار صورة',
+      f_signature: 'التوقيع الرقمي للعميل عند الاستلام',
+      clear_sig: 'مسح التوقيع',
+      sig_hint: 'وقّع بإصبعك أو بالفأرة داخل المربع لحفظ التوثيق القانوني مع الطلب والفاتورة.',
+      btn_confirm_booking: 'تأكيد الحجز وحفظ الفاتورة وإرسال واتساب',
+      copy_msg: 'نسخ الرسالة',
+      add_calendar: 'إضافة لتقويم الهاتف (.ics)',
+      summary_title: 'ملخص السعر والرسالة الحية',
+      pb_base: 'الباقة الأساسية',
+      pb_addons: 'الإضافات',
+      pb_cars: 'عدد السيارات',
+      pb_fleet: 'خصم الأسطول',
+      pb_coupon: 'خصم الكوبون',
+      pb_vat: 'شامل ضريبة القيمة المضافة 5%',
+      pb_total: 'الإجمالي النهائي',
+      copy_details: 'نسخ تفاصيل الحجز',
+      track_kicker: 'التتبع المباشر',
+      track_title: 'تتبع حالة غسيل سيارتك لحظة بلحظة (5 مراحل)',
+      track_sub: 'أدخل رقم الطلب أو المرجع لمشاهدة المرحلة الحالية، صور قبل وبعد، الفاتورة الضريبية، وتقييم الخدمة.',
+      track_btn: 'تتبع الآن',
+      track_hint: 'بعد إرسال الحجز ستحصل على رابط تتبع مباشر مثل: ?track=ORDER_ID',
+      why_kicker: 'لماذا السهم الفضي؟',
+      why_title: 'جودة صالات العرض مع توثيق احترافي كامل',
+      vis_cap_1: 'تنظيف وتعطير داخلي فاخر',
+      vis_cap_2: 'آمن 100% على الطلاء',
+      feat_1_t: 'توثيق قانوني قبل وبعد الغسيل',
+      feat_1_d: 'صور مضغوطة وتوقيع رقمي وفاتورة ضريبية مبسطة برمز QR لحفظ حقوق العميل والشركة.',
+      feat_2_t: 'عمل متواصل حتى في المواقف السفلية',
+      feat_2_d: 'تطبيق PWA متكامل يعمل بلا إنترنت في الطوابق السفلية ويزامن البيانات تلقائياً عند عودة الشبكة.',
+      feat_3_t: 'مرونة الدفع والاشتراكات',
+      feat_3_d: 'دفع كاش، تحويل بنكي مباشر لبنك المارية المحلي (Mbank)، أو الخصم من رصيد اشتراكك الشهري.',
+      c_phone_l: 'هاتف وواتساب الحجوزات',
+      c_call_now: 'اتصال مباشر',
+      c_lic_l: 'الرخصة التجارية (دبي)',
+      c_lic_s: 'شركة مرخصة رسمياً',
+      c_bank_l: 'التحويل البنكي الرسمي',
+      c_bank_s: 'بنك المارية المحلي',
+      c_hours_l: 'أوقات العمل',
+      c_hours_v: 'يومياً 7:00 ص – 11:00 م',
+      c_hours_s: 'جميع مناطق دبي',
+      wa_contact: 'تواصل عبر واتساب',
+      wa_short: 'واتساب',
+      bot_title: 'مساعد السهم الفضي الذكي',
+      bot_q_prices: 'الأسعار والباقات',
+      bot_q_calc: 'حساب خصم الأسطول',
+      bot_q_subs: 'الاشتراكات الشهرية',
+      bot_q_pay: 'طرق الدفع و Mbank',
+      send: 'إرسال',
+      back_home: 'الرئيسية',
+      refresh: 'تحديث',
+      logout: 'خروج',
+      close: 'إغلاق',
+      print_pdf: 'طباعة / حفظ PDF',
+      wel_title: 'مرحباً بك في السهم الفضي',
+      wel_sub: 'سجّل الدخول أو أنشئ حسابك للاستفادة من محفظة الاشتراكات وبطاقة الولاء، أو تابع كزائر فوراً.',
+      tab_login: 'دخول',
+      tab_signup: 'إنشاء حساب',
+      email_label: 'البريد الإلكتروني',
+      password_label: 'كلمة المرور',
+      btn_signin: 'تسجيل الدخول',
+      or_txt: 'أو',
+      continue_guest: 'المتابعة كزائر',
+      phone_coming_soon: 'الدخول برقم الهاتف (قريباً)',
+      acc_kicker: 'بوابة العميل',
+      acc_title: 'حسابي ومحفظة الاشتراكات والولاء',
+      acc_login_t: 'سجّل الدخول لعرض محفظتك وطلباتك',
+      acc_login_s: 'يمكنك تتبع طلباتك، رصيد باقتك الشهرية، بطاقة الولاء وكود الدعوة.',
+      signin_signup: 'تسجيل الدخول / إنشاء حساب',
+      wallet_balance: 'رصيد الباقة الشهرية',
+      acc_total_orders: 'إجمالي طلباتي',
+      loyalty_title: 'بطاقة الولاء الرقمية',
+      referral_code: 'كود دعوة الأصدقاء',
+      copy_share: 'نسخ / مشاركة',
+      acc_orders_history: 'سجل طلباتي',
+      acc_orders_sub: 'عرض التتبع الحي، الصور، والفواتير الضريبية لكل طلب.',
+      renew_wallet_wa: 'شحن / تجديد الاشتراك عبر واتساب',
+      worker_kicker: 'بوابة الفريق الميداني',
+      worker_title: 'مهام اليوم فقط',
+      w_today_assigned: 'مهام اليوم المسندة',
+      w_in_progress: 'قيد التنفيذ',
+      w_completed_today: 'المكتملة اليوم',
+      w_avg_rating: 'متوسط التقييم',
+      super_admin_kicker: 'المشرف الأعلى',
+      admin_dash_title: 'مركز القيادة والتحكم الشامل',
+      enable_push: 'تفعيل الإشعارات',
+      sound_on: 'الصوت: مفعل',
+      sound_off: 'الصوت: صامت',
+      kiosk_mode: 'شاشة العرض الحية',
+      tab_bookings: 'الحجوزات',
+      tab_offers: 'الأسعار والإعدادات',
+      tab_subs: 'الاشتراكات والكوبونات',
+      tab_workers: 'إدارة العمال',
+      tab_accounting: 'المحاسبة والأرباح',
+      tab_bi: 'الذكاء والنسخ الاحتياطي',
+      export_csv: 'تصدير Excel/CSV',
+      footer_desc: 'خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وتقنية حديثة تعمل في المواقف السفلية بلا إنترنت.',
+      footer_links: 'روابط سريعة',
+      footer_contact: 'التواصل الرسمي',
+      dubai_uae: 'دبي، الإمارات العربية المتحدة',
+      cam_title: 'مسح رقم اللوحة بالكاميرا',
+      cam_sub: 'وجّه الكاميرا نحو لوحة السيارة ثم اضغط «التقاط وقراءة».',
+      cam_capture: 'التقاط وقراءة اللوحة',
+      ios_title: 'تثبيت التطبيق على iPhone / iPad',
+      ios_steps: '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).\n3. سيعمل التطبيق بأيقونة السهم الفضي حتى بدون إنترنت.'
+    },
+    en: {
+      brand_short: 'Al Sahm Al Fedi',
+      company_name_ar: 'AL SAHM AL FEDI PARKING CAR WASHING',
+      nav_home: 'Home',
+      nav_packages: 'Packages',
+      nav_offers: 'Subscriptions',
+      nav_track: 'Track Order',
+      nav_contact: 'Contact',
+      nav_booking: 'Smart Booking',
+      nav_account: 'Account / Admin',
+      nav_my_account: 'My Account & Wallet',
+      nav_worker: 'Field Worker Portal',
+      nav_admin: 'Super Admin',
+      cta_book_now: 'Book Now',
+      cta_book_wash: 'Book Wash Now',
+      cta_browse_offers: 'Offers & Plans',
+      cta_track_order: 'Track Order',
+      install_app: 'Install App',
+      weather_cta: 'Book Now',
+      offline_banner: 'Offline Mode (Basement Parking) — Bookings are saved locally and auto-synced when online.',
+      sync_now: 'Sync Now',
+      hero_title: 'Luxury Parking Car Wash & Detailing Anywhere in Dubai',
+      hero_subtitle: 'Showroom-level care delivered to your tower, office, or home parking slot across Dubai with 5-stage live tracking, digital signature, before/after photos, and QR tax invoicing.',
+      trust_1_t: 'Official Dubai License',
+      dubai_lic: 'License:',
+      trust_2_t: 'All Dubai Parkings',
+      trust_2_d: 'Works offline in basement parkings',
+      trust_3_t: 'Legal Documentation',
+      trust_3_d: 'Before/After photos, signature & QR invoice',
+      apply_recommended: 'Select Recommended',
+      finder_kicker: 'Smart Selector',
+      finder_title: 'Find your best package in 5 seconds',
+      veh_sedan: 'Sedan',
+      veh_suv: 'SUV / 4x4',
+      cond_light: 'Light dust / Routine care',
+      cond_gloss: 'Dull paint / Quick wax gloss',
+      cond_interior: 'Deep stains & cabin odor',
+      cond_sun: 'Dubai sun protection (Ceramic)',
+      cond_vip: 'Full Royal VIP Showroom',
+      use_package: 'Use Package',
+      pricing_kicker: 'Packages & Pricing',
+      pricing_title: '6 Complete Packages from 60 to 350 AED',
+      pricing_sub: 'Transparent Dubai rates including on-site arrival and paint-safe, ceramic-friendly products.',
+      addons_title: 'Specialist Add-ons (40 & 50 AED)',
+      addons_sub: 'Select them directly inside the booking form',
+      offers_kicker: 'Monthly Plans & Offers',
+      offers_title: '4 or 8 Washes Monthly with Exclusive Savings',
+      offers_sub: 'Built-in wash wallet credits, automatic fleet discount (10% for 2 cars, 15% for 3+), and seasonal coupons.',
+      open_wallet: 'My Wallet Balance',
+      filter_all: 'All',
+      filter_sub: 'Monthly Plans',
+      filter_seasonal: 'Seasonal',
+      filter_promo: 'Fleets & Promo',
+      booking_kicker: 'Smart Instant Booking',
+      booking_title: 'Book with GPS, Plate OCR & Digital Signature',
+      booking_sub: 'Offline-ready for basements, voice input, coupons, Mbank transfer, and .ics calendar download.',
+      quick_fill_label: 'Saved Vehicle Profile:',
+      load_profile: 'Auto-Fill',
+      save_profile: 'Save Info',
+      f_name: 'Full Name',
+      f_phone: 'Phone Number',
+      f_email: 'Email (for wallet & invoice)',
+      f_car_count: 'Vehicles (Auto Fleet Discount)',
+      cars_1: '1 Vehicle (Standard Rate)',
+      cars_2: '2 Vehicles (10% Fleet Off)',
+      cars_3: '3 Vehicles (15% Fleet Off)',
+      cars_4: '4 Vehicles (15% Fleet Off)',
+      cars_5: '5+ Vehicles (15% Fleet Off)',
+      f_veh_type: 'Vehicle Type',
+      f_plate: 'Plate Number',
+      f_color: 'Color / Model',
+      f_package: 'Select Package or Plan',
+      f_addons: 'Optional Add-ons (40 & 50 AED)',
+      f_schedule_mode: 'Scheduling',
+      sched_now: 'Instant',
+      sched_later: 'Scheduled',
+      sched_weekly: 'Weekly',
+      f_location: 'Dubai Area / Location',
+      f_tower: 'Tower / Building',
+      f_slot: 'Parking Slot',
+      f_notes: 'Notes (Voice or Text)',
+      f_coupon: 'Promo / Referral Code',
+      apply_coupon: 'Apply',
+      f_payment: 'Payment Method',
+      pay_cash: 'Cash on Delivery',
+      pay_mbank: 'Mbank Transfer',
+      pay_wallet: 'Wallet Credit',
+      mbank_title: 'Al Maryah Community Bank (Mbank UAE)',
+      copy_iban: 'Copy IBAN',
+      send_receipt: 'Send Receipt on WhatsApp',
+      f_before_photo: 'Before Wash Photo (Optional)',
+      pick_photo: 'Take / Choose Photo',
+      f_signature: 'Customer Digital Signature',
+      clear_sig: 'Clear',
+      sig_hint: 'Sign with finger or mouse to attach legal sign-off to your order and invoice.',
+      btn_confirm_booking: 'Confirm Booking, Save Invoice & WhatsApp',
+      copy_msg: 'Copy Message',
+      add_calendar: 'Add to Calendar (.ics)',
+      summary_title: 'Live Price & WhatsApp Preview',
+      pb_base: 'Base Package',
+      pb_addons: 'Add-ons',
+      pb_cars: 'Vehicles',
+      pb_fleet: 'Fleet Discount',
+      pb_coupon: 'Coupon Discount',
+      pb_vat: 'Includes 5% VAT',
+      pb_total: 'Final Total',
+      copy_details: 'Copy Booking Details',
+      track_kicker: 'Live Tracking',
+      track_title: 'Track Your Wash Live (5 Stages)',
+      track_sub: 'Enter your Order ID to view progress, before/after photos, tax invoice, and rate the service.',
+      track_btn: 'Track Now',
+      track_hint: 'After booking you receive a live link like: ?track=ORDER_ID',
+      why_kicker: 'Why Al Sahm Al Fedi?',
+      why_title: 'Showroom Quality with Full Documentation',
+      vis_cap_1: 'Luxury interior care & scent',
+      vis_cap_2: '100% paint safe',
+      feat_1_t: 'Before & After Legal Proof',
+      feat_1_d: 'Compressed photos, digital signature, and simplified QR tax invoice.',
+      feat_2_t: 'Basement Offline Ready',
+      feat_2_d: 'Enterprise PWA caches locally and syncs automatically once back online.',
+      feat_3_t: 'Flexible Payments',
+      feat_3_d: 'Cash, Al Maryah Community Bank (Mbank) transfer, or monthly wash credits.',
+      c_phone_l: 'Phone & WhatsApp',
+      c_call_now: 'Direct Call',
+      c_lic_l: 'Dubai License',
+      c_lic_s: 'Officially Licensed',
+      c_bank_l: 'Bank Transfer',
+      c_bank_s: 'Al Maryah Bank (Mbank)',
+      c_hours_l: 'Working Hours',
+      c_hours_v: 'Daily 7:00 AM – 11:00 PM',
+      c_hours_s: 'All Dubai Areas',
+      wa_contact: 'WhatsApp Us',
+      wa_short: 'WhatsApp',
+      bot_title: 'Smart Assistant',
+      bot_q_prices: 'Prices & Packages',
+      bot_q_calc: 'Fleet Discount',
+      bot_q_subs: 'Monthly Plans',
+      bot_q_pay: 'Payment & Mbank',
+      send: 'Send',
+      back_home: 'Home',
+      refresh: 'Refresh',
+      logout: 'Logout',
+      close: 'Close',
+      print_pdf: 'Print / Save PDF',
+      wel_title: 'Welcome to Al Sahm Al Fedi',
+      wel_sub: 'Sign in or register for your subscription wallet & loyalty card, or continue as a guest.',
+      tab_login: 'Sign In',
+      tab_signup: 'Sign Up',
+      email_label: 'Email Address',
+      password_label: 'Password',
+      btn_signin: 'Sign In',
+      or_txt: 'or',
+      continue_guest: 'Continue as Guest',
+      phone_coming_soon: 'Phone Sign-In (Coming Soon)',
+      acc_kicker: 'Customer Portal',
+      acc_title: 'My Account, Wallet & Loyalty',
+      acc_login_t: 'Sign in to view your wallet & orders',
+      acc_login_s: 'Track orders, monthly wash credits, loyalty stamps, and referral code.',
+      signin_signup: 'Sign In / Sign Up',
+      wallet_balance: 'Monthly Wash Credits',
+      acc_total_orders: 'Total Orders',
+      loyalty_title: 'Digital Loyalty Card',
+      referral_code: 'Referral Code',
+      copy_share: 'Copy / Share',
+      acc_orders_history: 'Order History',
+      acc_orders_sub: 'View live tracking, photos, and tax invoices.',
+      renew_wallet_wa: 'Top-up / Renew on WhatsApp',
+      worker_kicker: 'Field Staff Portal',
+      worker_title: "Today's Tasks Only",
+      w_today_assigned: 'Assigned Today',
+      w_in_progress: 'In Progress',
+      w_completed_today: 'Completed Today',
+      w_avg_rating: 'Avg Rating',
+      super_admin_kicker: 'Super Admin',
+      admin_dash_title: 'Operations & Command Center',
+      enable_push: 'Enable Push',
+      sound_on: 'Sound: On',
+      sound_off: 'Sound: Muted',
+      kiosk_mode: 'Live Kiosk',
+      tab_bookings: 'Bookings',
+      tab_offers: 'Prices & Settings',
+      tab_subs: 'Wallets & Coupons',
+      tab_workers: 'Workers',
+      tab_accounting: 'Accounting',
+      tab_bi: 'BI & Backup',
+      export_csv: 'Export Excel/CSV',
+      footer_desc: 'Luxury Dubai parking car wash with offline basement PWA support.',
+      footer_links: 'Quick Links',
+      footer_contact: 'Official Contact',
+      dubai_uae: 'Dubai, United Arab Emirates',
+      cam_title: 'Scan Plate with Camera',
+      cam_sub: 'Point the camera at the license plate and tap Capture.',
+      cam_capture: 'Capture & Read Plate',
+      ios_title: 'Install on iPhone / iPad',
+      ios_steps: '1. Tap Share in Safari.\n2. Choose Add to Home Screen.\n3. Runs offline in basement parkings.',
+      b2b_open_btn: 'Corporate / Tower Quote (PDF)',
+      b2b_title: 'Corporate & Tower Quotation Request',
+      b2b_sub: 'Generate a printable PDF quotation with fleet contract discounts across Dubai.',
+      battery_saver_on: 'Field Battery Saver Mode Active'
+    }
+  };
 
+  // Runtime State
   let state = loadState();
+  let currentLang = state.lang || 'ar';
   let currentView = 'main';
   let activeOfferFilter = 'الكل';
+  let activeAdminTab = 'bookings';
   let editingOfferId = null;
+  let editingSubAdminEmail = null;
   let pendingDeleteId = null;
-  let pendingResetConfirm = false;
+  let pendingDeleteBookingId = null;
+  let pendingDeleteExpenseId = null;
+  let appliedCoupon = null;
+  let beforePhotoDataUrl = '';
+  let sigHasInk = false;
+  let lastSavedBooking = null;
+  let lastB2bQuote = null;
+  let deferredInstallPrompt = null;
+  let cameraStream = null;
+  let kioskClockTimer = null;
 
-  // Admin Auth & Firestore Bookings State
+  // Auth & Firestore Data
   let currentUser = null;
   let authResolved = false;
-  let activeAdminTab = 'bookings';
+  let userRole = 'guest'; // 'super_admin' | 'sub_admin' | 'worker' | 'customer' | 'guest'
+  let activeSubAdminPerms = new Set();
   let bookings = [];
-  let bookingsLoading = false;
-  let bookingsUnsubscribe = null;
-  let pendingDeleteBookingId = null;
-  const updatingBookingIds = new Set();
+  let knownBookingIds = new Set();
+  let initialBookingsLoaded = false;
+  let workers = [];
+  let expenses = [];
+  let wallets = [];
+  let bookingsUnsub = null;
+  let workersUnsub = null;
+  let expensesUnsub = null;
+  let walletsUnsub = null;
 
-  // ---------- Helpers ----------
-  function deepClone(obj) {
-    return JSON.parse(JSON.stringify(obj));
-  }
+  const PERM_LABELS = {
+    bookings: 'إدارة الطلبات',
+    workers: 'إدارة العمال',
+    subs: 'الاشتراكات والكوبونات',
+    offers: 'تعديل الأسعار والعروض',
+    accounting: 'الأرباح والمصروفات',
+    settings: 'الإعدادات العامة',
+    bi: 'الذكاء والنسخ الاحتياطي'
+  };
 
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return deepClone(DEFAULT_STATE);
-      const parsed = JSON.parse(raw);
-      return {
-        whatsappNumber: sanitizePhone(parsed.whatsappNumber || DEFAULT_STATE.whatsappNumber),
-        displayPhone: parsed.displayPhone || DEFAULT_STATE.displayPhone,
-        workingHours: parsed.workingHours || DEFAULT_STATE.workingHours,
-        corePackages: {
-          salon: Object.assign({}, DEFAULT_STATE.corePackages.salon, parsed.corePackages?.salon || {}),
-          suv: Object.assign({}, DEFAULT_STATE.corePackages.suv, parsed.corePackages?.suv || {})
-        },
-        offers: Array.isArray(parsed.offers) ? parsed.offers : deepClone(DEFAULT_STATE.offers)
-      };
-    } catch (err) {
-      return deepClone(DEFAULT_STATE);
+  function isSubAdminActive(sa) {
+    if (!sa || !sa.email) return false;
+    if (sa.duration === 'temporary' && sa.expiresAt) {
+      const exp = Date.parse(sa.expiresAt);
+      if (!Number.isNaN(exp) && Date.now() > exp) return false;
     }
+    return true;
   }
 
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (err) {
-      // Ignore storage quota errors in restricted preview modes
-    }
+  function hasAdminPerm(perm) {
+    if (userRole === 'super_admin') return true;
+    if (userRole !== 'sub_admin') return false;
+    return activeSubAdminPerms.has(perm);
   }
 
-  function sanitizePhone(val) {
-    return String(val || '').replace(/[^\d]/g, '') || DEFAULT_STATE.whatsappNumber;
+  function isAnyAdmin() {
+    return userRole === 'super_admin' || userRole === 'sub_admin';
   }
 
-  function formatDisplayPhone(digits) {
-    const clean = sanitizePhone(digits);
-    if (clean.startsWith('971') && clean.length === 12) {
-      return `+971 ${clean.slice(3, 5)} ${clean.slice(5, 8)} ${clean.slice(8)}`;
-    }
-    return `+${clean}`;
+  function normalizeUaeIban(val) {
+    return String(val || '').replace(/\s+/g, '').toUpperCase();
   }
+
+  function isValidUaeIban(val) {
+    return /^AE\d{21}$/.test(normalizeUaeIban(val));
+  }
+
+  function formatUaePlate(val) {
+    const raw = String(val || '').toUpperCase().replace(/[^A-Z0-9\s\-]/g, '').replace(/\s+/g, ' ').trimStart();
+    return raw.slice(0, 22);
+  }
+
+  function isValidUaePlate(val) {
+    const s = String(val || '').trim();
+    return /[0-9]{1,6}/.test(s) && s.length >= 2;
+  }
+
+  const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N.ar[key] || key;
+  const isAr = () => currentLang === 'ar';
+
+  function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -240,1524 +755,3214 @@ try {
       .replace(/'/g, '&#39;');
   }
 
-  function showToast(message) {
-    const container = document.getElementById('toastContainer');
-    if (!container) return;
+  function sanitizePhone(val) {
+    return String(val || '').replace(/[^\d]/g, '') || DEFAULT_STATE.whatsappNumber;
+  }
+
+  function formatDisplayPhone(digits) {
+    const c = sanitizePhone(digits);
+    return c.startsWith('971') && c.length === 12
+      ? `+971 ${c.slice(3, 5)} ${c.slice(5, 8)} ${c.slice(8)}`
+      : `+${c}`;
+  }
+
+  function buildWaUrl(text, customPhone) {
+    const target = sanitizePhone(customPhone || state.whatsappNumber);
+    return `https://wa.me/${target}?text=${encodeURIComponent(text)}`;
+  }
+
+  function syncContactLinks() {
+    const digits = sanitizePhone(state.whatsappNumber);
+    const display = formatDisplayPhone(digits);
+    document.querySelectorAll('[data-phone-display]').forEach((el) => {
+      el.textContent = display;
+    });
+    document.querySelectorAll('[data-tel-link]').forEach((el) => {
+      el.setAttribute('href', `tel:+${digits}`);
+    });
+    document.querySelectorAll('[data-wa-quick]').forEach((el) => {
+      const msg = currentLang === 'en'
+        ? 'Hello Al Sahm Al Fedi, I would like to book a car wash in Dubai.'
+        : 'مرحباً شركة السهم الفضي، أرغب في حجز غسيل سيارة في دبي.';
+      el.setAttribute('href', buildWaUrl(msg, digits));
+    });
+  }
+
+  function normalizeCustomerWa(phone) {
+    let d = String(phone || '').replace(/[^\d]/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    else if (d.startsWith('05') && d.length === 10) d = `971${d.slice(1)}`;
+    else if (d.startsWith('5') && d.length === 9) d = `971${d}`;
+    return d;
+  }
+
+  function safeUrl(url) {
+    const s = String(url || '').trim();
+    if (s.startsWith('https://') || s.startsWith('http://') || s.startsWith('data:image/')) return s;
+    return '';
+  }
+
+  function showToast(msg) {
+    const c = document.getElementById('toastContainer');
+    if (!c) return;
     const el = document.createElement('div');
     el.className = 'toast';
-    el.textContent = message;
-    container.appendChild(el);
+    el.textContent = msg;
+    c.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';
       el.style.transform = 'translateY(-8px)';
       el.style.transition = 'all 0.25s ease';
       setTimeout(() => el.remove(), 260);
-    }, 3200);
+    }, 3400);
   }
 
-  function getCheckSvg() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return deepClone(DEFAULT_STATE);
+      const p = JSON.parse(raw);
+      return {
+        ...deepClone(DEFAULT_STATE),
+        ...p,
+        weatherAlert: { ...DEFAULT_STATE.weatherAlert, ...(p.weatherAlert || {}) },
+        emailJs: { ...DEFAULT_STATE.emailJs, ...(p.emailJs || {}) },
+        corePackages: Array.isArray(p.corePackages) && p.corePackages.length === 6 ? p.corePackages : deepClone(DEFAULT_STATE.corePackages),
+        addons: Array.isArray(p.addons) && p.addons.length ? p.addons : deepClone(DEFAULT_STATE.addons),
+        offers: Array.isArray(p.offers) ? p.offers : deepClone(DEFAULT_STATE.offers),
+        coupons: Array.isArray(p.coupons) ? p.coupons : deepClone(DEFAULT_STATE.coupons),
+        dubaiZones: Array.isArray(p.dubaiZones) && p.dubaiZones.length ? p.dubaiZones : deepClone(DEFAULT_STATE.dubaiZones),
+        subAdmins: Array.isArray(p.subAdmins) ? p.subAdmins : [],
+        loyaltyTarget: Math.max(2, Math.min(20, Number(p.loyaltyTarget) || 5))
+      };
+    } catch {
+      return deepClone(DEFAULT_STATE);
+    }
   }
 
-  function getArrowSvg() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
   }
 
-  function buildWaUrl(text) {
-    return `https://wa.me/${sanitizePhone(state.whatsappNumber)}?text=${encodeURIComponent(text)}`;
+  // ---------- Synthesized Luxury Notification Chime (Offline-safe) ----------
+  function playNewOrderChime() {
+    if (!state.soundAlert) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [587.33, 880, 1174.66].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.14);
+        osc.stop(ctx.currentTime + i * 0.14 + 0.42);
+      });
+    } catch {}
   }
 
-  // ---------- View Switching ----------
-  function switchView(viewName, scrollTargetId, dashTab) {
-    currentView = viewName;
-    const mainView = document.getElementById('mainView');
-    const dashView = document.getElementById('dashboardView');
+  // ---------- Pure JS QR SVG Generator (Offline fallback + CDN qrcode-generator) ----------
+  let qrLibPromise = null;
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (qrLibPromise) return qrLibPromise;
+    qrLibPromise = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+      s.onload = () => resolve(window.qrcode || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return qrLibPromise;
+  }
 
-    if (viewName === 'dashboard') {
-      if (dashTab === 'bookings' || dashTab === 'offers') {
-        activeAdminTab = dashTab;
+  async function renderQrSvg(container, text, size = 180) {
+    if (!container) return;
+    const lib = await loadQrLib();
+    if (lib) {
+      const qr = lib(0, 'M');
+      qr.addData(String(text || location.href));
+      qr.make();
+      container.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 });
+      const svg = container.querySelector('svg');
+      if (svg) {
+        svg.setAttribute('width', String(size));
+        svg.setAttribute('height', String(size));
       }
-      mainView.classList.add('hidden');
-      dashView.classList.remove('hidden');
-      if (window.location.hash !== '#admin' && window.location.hash !== '#dashboard') {
-        window.history.replaceState(null, '', '#admin');
+      return;
+    }
+    // Offline fallback deterministic matrix SVG
+    const cells = 21;
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+    let rects = '';
+    const isFinder = (r, c) =>
+      (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+    for (let r = 0; r < cells; r++) {
+      for (let c = 0; c < cells; c++) {
+        let on = false;
+        if (isFinder(r, c)) {
+          const lr = r < 7 ? r : r - (cells - 7);
+          const lc = c < 7 ? c : c - (cells - 7);
+          on = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        } else {
+          on = (((hash ^ (r * 73 + c * 37)) >>> ((r + c) % 16)) & 1) === 1;
+        }
+        if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#070709"/>`;
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      syncAdminAuthView();
-    } else {
-      dashView.classList.add('hidden');
-      mainView.classList.remove('hidden');
-      if (window.location.hash === '#admin' || window.location.hash === '#dashboard') {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
-      if (scrollTargetId && scrollTargetId !== 'hero') {
-        requestAnimationFrame(() => {
-          const target = document.getElementById(scrollTargetId);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
+    }
+    container.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cells} ${cells}" width="${size}" height="${size}"><rect width="${cells}" height="${cells}" fill="#fff"/>${rects}</svg>`;
+  }
+
+  // ---------- Image Compression (Canvas -> JPEG DataURL) ----------
+  function compressImageFile(file, maxDim = 640, quality = 0.64) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---------- Bilingual Engine (AR/EN + RTL/LTR) ----------
+  function applyLanguage(lang) {
+    currentLang = lang === 'en' ? 'en' : 'ar';
+    state.lang = currentLang;
+    saveState();
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = isAr() ? 'rtl' : 'ltr';
+    const toggleBtn = document.getElementById('langToggleBtn');
+    if (toggleBtn) toggleBtn.textContent = isAr() ? 'EN' : 'AR';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      const val = t(k);
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        el.placeholder = val;
+      } else if (el.querySelector('svg')) {
+        const span = el.querySelector('span');
+        if (span) span.textContent = val;
+      } else if (k === 'ios_steps') {
+        el.innerHTML = escapeHtml(val).replace(/\n/g, '<br/>');
       } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        el.textContent = val;
+      }
+    });
+    renderWeatherBanner();
+    renderSunAdvisor();
+    updatePackageFinder();
+    renderCorePackages();
+    renderAddons();
+    renderOffersSection();
+    populateBookingPackageOptions();
+    updateBookingSummary();
+    if (currentView === 'dashboard') renderAdminActiveTab();
+    if (currentView === 'account') renderCustomerAccount();
+    if (currentView === 'worker') renderWorkerDashboard();
+  }
+
+  // ---------- Weather & Dust Alert Banner ----------
+  function renderWeatherBanner() {
+    const bar = document.getElementById('weatherAlertBar');
+    const txt = document.getElementById('weatherAlertText');
+    if (!bar || !txt) return;
+    if (!state.weatherAlert?.active) {
+      bar.classList.add('hidden');
+      return;
+    }
+    txt.textContent = isAr() ? state.weatherAlert.ar : state.weatherAlert.en;
+    bar.classList.remove('hidden');
+  }
+
+  // ---------- Smart Dubai Sun Heat Advisor ----------
+  let sunRecommendedPkgId = 'pkg-ceramic';
+  function renderSunAdvisor() {
+    const timeEl = document.getElementById('sunAdvisorTimeLabel');
+    const titleEl = document.getElementById('sunAdvisorTitle');
+    const descEl = document.getElementById('sunAdvisorDesc');
+    if (!timeEl || !titleEl || !descEl) return;
+    let hour = 13;
+    let timeStr = '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Dubai',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(new Date());
+      hour = Number(parts.find((p) => p.type === 'hour')?.value || 13);
+      const min = parts.find((p) => p.type === 'minute')?.value || '00';
+      timeStr = `${String(hour).padStart(2, '0')}:${min}`;
+    } catch {
+      hour = new Date().getHours();
+      timeStr = `${hour}:00`;
+    }
+    timeEl.textContent = isAr() ? `توقيت دبي الآن: ${timeStr}` : `Dubai Time: ${timeStr}`;
+
+    if (hour >= 10 && hour <= 16) {
+      sunRecommendedPkgId = 'pkg-ceramic';
+      titleEl.textContent = isAr() ? 'ذروة أشعة الشمس والحرارة في دبي' : 'Peak Dubai UV & Heat Window';
+      descEl.textContent = isAr()
+        ? 'الأشعة فوق البنفسجية مرتفعة الآن. نوصي بباقة حماية السيراميك سبراي (260 درهم) لحماية الطلاء والمقصورة من البهتان.'
+        : 'UV radiation is high right now. We recommend UV Ceramic Spray Protection (260 AED) to shield paint and cabin.';
+    } else if (hour >= 17 && hour <= 22) {
+      sunRecommendedPkgId = 'pkg-gloss';
+      titleEl.textContent = isAr() ? 'أجواء مسائية مثالية للمعان' : 'Ideal Evening Gloss Window';
+      descEl.textContent = isAr()
+        ? 'درجة الحرارة معتدلة ومثالية لتثبيت طبقة الشمع السريعة (120 درهم) والحصول على لمعة مرآوية.'
+        : 'Mild evening temperature is ideal for Express Wax & Gloss Wash (120 AED) with a mirror finish.';
+    } else {
+      sunRecommendedPkgId = 'pkg-vip';
+      titleEl.textContent = isAr() ? 'وقت صباحي مثالي للتفصيل العميق' : 'Best Morning Slot for Full Detail';
+      descEl.textContent = isAr()
+        ? 'صباح بارد مناسب لباقة VIP الملكية الشاملة (350 درهم) أو التنظيف الداخلي بالبخار قبل زحام اليوم.'
+        : 'Cool morning hours are perfect for Royal VIP Full Detail (350 AED) or Deep Steam Interior.';
+    }
+  }
+
+  function updatePackageFinder() {
+    const v = document.getElementById('finderVehicle')?.value || 'صالون';
+    const c = document.getElementById('finderCondition')?.value || 'light';
+    const resEl = document.getElementById('finderResultText');
+    const applyBtn = document.getElementById('finderApplyBtn');
+    if (!resEl || !applyBtn) return;
+
+    let pkgId = v === 'دفع رباعي' ? 'pkg-suv' : 'pkg-sedan';
+    if (c === 'gloss') pkgId = 'pkg-gloss';
+    else if (c === 'interior') pkgId = 'pkg-interior';
+    else if (c === 'sun') pkgId = 'pkg-ceramic';
+    else if (c === 'vip') pkgId = 'pkg-vip';
+
+    const pkg = state.corePackages.find((p) => p.id === pkgId) || state.corePackages[0];
+    resEl.textContent = `${isAr() ? pkg.titleAr : pkg.titleEn} — ${pkg.price} ${isAr() ? 'درهم' : 'AED'}`;
+    applyBtn.setAttribute('data-target-pkg', pkg.id);
+    applyBtn.setAttribute('data-target-veh', v);
+  }
+
+  // ---------- PWA Registration, Auto-Update, Install Prompt & Offline Draft Sync ----------
+  function initPwa() {
+    if ('serviceWorker' in navigator) {
+      let reloadedForSw = false;
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        // Trigger background check immediately and periodically so customers get updates automatically
+        reg.update().catch(() => {});
+        setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      }).catch((err) => {
+        console.warn('SW register warning:', err);
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloadedForSw) return;
+        reloadedForSw = true;
+        showToast(isAr() ? 'تم تحديث التطبيق تلقائياً إلى أحدث نسخة!' : 'App updated to latest version!');
+        setTimeout(() => window.location.reload(), 900);
+      });
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data?.type === 'SYNC_OFFLINE_BOOKINGS') syncOfflineDrafts();
+      });
+    }
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const installBtn = document.getElementById('pwaInstallBtn');
+    const drawerInstallBtn = document.getElementById('drawerInstallBtn');
+
+    if (!isStandalone && isIos) {
+      installBtn?.classList.remove('hidden');
+      drawerInstallBtn?.classList.remove('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandalone) {
+        installBtn?.classList.remove('hidden');
+        drawerInstallBtn?.classList.remove('hidden');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installBtn?.classList.add('hidden');
+      drawerInstallBtn?.classList.add('hidden');
+      showToast(isAr() ? 'تم تثبيت تطبيق السهم الفضي بنجاح!' : 'App installed successfully!');
+    });
+
+    const triggerInstall = async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        return;
+      }
+      if (isIos) {
+        document.getElementById('iosInstallModal')?.classList.remove('hidden');
+      } else {
+        showToast(isAr() ? 'يمكنك التثبيت من قائمة المتصفح (إضافة للشاشة الرئيسية)' : 'Use your browser menu to Add to Home Screen');
+      }
+    };
+
+    installBtn?.addEventListener('click', triggerInstall);
+    drawerInstallBtn?.addEventListener('click', triggerInstall);
+
+    window.addEventListener('online', () => {
+      updateOfflineBanner();
+      syncOfflineDrafts();
+    });
+    window.addEventListener('offline', updateOfflineBanner);
+    updateOfflineBanner();
+  }
+
+  function getOfflineDrafts() {
+    try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]'); } catch { return []; }
+  }
+
+  function saveOfflineDraft(draft) {
+    const drafts = getOfflineDrafts();
+    drafts.push(draft);
+    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); } catch {}
+    if ('serviceWorker' in navigator && 'SyncManager' in window) {
+      navigator.serviceWorker.ready.then((reg) => reg.sync.register('sync-offline-bookings').catch(() => {}));
+    }
+    updateOfflineBanner();
+  }
+
+  function updateOfflineBanner() {
+    const bar = document.getElementById('offlineBar');
+    const txt = document.getElementById('offlineBarText');
+    const syncBtn = document.getElementById('syncDraftsNowBtn');
+    const pill = document.getElementById('liveSyncBadge');
+    const pillLbl = document.getElementById('liveSyncLabel');
+    const drafts = getOfflineDrafts();
+
+    if (pill && pillLbl) {
+      if (!navigator.onLine) {
+        pill.classList.add('offline');
+        pillLbl.textContent = isAr()
+          ? (drafts.length ? `أوفلاين (${drafts.length})` : 'أوفلاين')
+          : (drafts.length ? `Offline (${drafts.length})` : 'Offline');
+      } else if (drafts.length > 0) {
+        pill.classList.add('offline');
+        pillLbl.textContent = isAr() ? `مزامنة (${drafts.length})` : `Sync (${drafts.length})`;
+      } else {
+        pill.classList.remove('offline');
+        pillLbl.textContent = isAr() ? 'متصل سحابياً' : 'Synced';
       }
     }
 
-    document.querySelectorAll('[data-nav-dash]').forEach((btn) => {
-      btn.classList.toggle('active', viewName === 'dashboard');
-    });
+    if (!bar || !txt) return;
 
-    closeMobileDrawer();
+    if (!navigator.onLine) {
+      bar.classList.remove('hidden');
+      txt.textContent = isAr()
+        ? `وضع عدم الاتصال (المواقف السفلية) — مسودات بانتظار المزامنة: ${drafts.length}`
+        : `Offline Mode (Basement) — Pending drafts: ${drafts.length}`;
+      syncBtn?.classList.add('hidden');
+    } else if (drafts.length > 0) {
+      bar.classList.remove('hidden');
+      txt.textContent = isAr()
+        ? `تمت استعادة الاتصال! لديك ${drafts.length} حجوزات محفوظة جاهزة للمزامنة.`
+        : `Back online! ${drafts.length} offline booking(s) ready to sync.`;
+      syncBtn?.classList.remove('hidden');
+    } else {
+      bar.classList.add('hidden');
+    }
   }
 
-  // ---------- Mobile Drawer ----------
-  function openMobileDrawer() {
-    document.getElementById('mobileDrawer')?.classList.add('open');
-    document.getElementById('drawerBackdrop')?.classList.add('open');
-    document.body.style.overflow = 'hidden';
+  function renderDubaiZones() {
+    const zones = Array.isArray(state.dubaiZones) && state.dubaiZones.length
+      ? state.dubaiZones
+      : DEFAULT_STATE.dubaiZones;
+    const dl = document.getElementById('dubaiAreasList');
+    if (dl) {
+      dl.innerHTML = zones.map((z) => `<option value="${escapeHtml(z)}"></option>`).join('');
+    }
+    const chips = document.getElementById('quickAreasChips');
+    if (chips) {
+      chips.innerHTML = zones
+        .map((z) => `<button type="button" class="area-chip" data-area-fill="${escapeHtml(z)}">${escapeHtml(z)}</button>`)
+        .join('');
+      chips.querySelectorAll('[data-area-fill]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('bookLocation');
+          if (inp) inp.value = btn.getAttribute('data-area-fill');
+          updateBookingSummary();
+        });
+      });
+    }
+    const adm = document.getElementById('adminZonesList');
+    if (adm) {
+      adm.innerHTML = zones
+        .map((z, idx) => `<span class="zone-admin-chip">${escapeHtml(z)} <button type="button" data-rm-zone="${idx}" aria-label="Remove">×</button></span>`)
+        .join('');
+      adm.querySelectorAll('[data-rm-zone]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-rm-zone'));
+          if (state.dubaiZones.length <= 1) return showToast('يجب إبقاء منطقة واحدة على الأقل.');
+          state.dubaiZones.splice(idx, 1);
+          saveState();
+          syncSiteSettingsToCloud();
+          renderDubaiZones();
+        });
+      });
+    }
   }
 
-  function closeMobileDrawer() {
-    document.getElementById('mobileDrawer')?.classList.remove('open');
-    document.getElementById('drawerBackdrop')?.classList.remove('open');
-    document.body.style.overflow = '';
+  async function syncOfflineDrafts() {
+    if (!db || !navigator.onLine) return;
+    const drafts = getOfflineDrafts();
+    if (!drafts.length) return;
+    const remaining = [];
+    let syncedCount = 0;
+    for (const draft of drafts) {
+      try {
+        const ref = await addDoc(collection(db, 'bookings'), {
+          ...draft,
+          createdAt: serverTimestamp(),
+          syncedFromOffline: true
+        });
+        syncedCount++;
+        sendEmailJsNotification({ ...draft, id: ref.id });
+      } catch {
+        remaining.push(draft);
+      }
+    }
+    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(remaining)); } catch {}
+    updateOfflineBanner();
+    if (syncedCount > 0) {
+      showToast(isAr() ? `تمت مزامنة ${syncedCount} حجز(ات) بنجاح!` : `Synced ${syncedCount} offline booking(s)!`);
+    }
   }
 
-  // ---------- Render Dynamic WhatsApp Links & Contact ----------
-  function syncContactLinks() {
-    const quickText = 'مرحباً شركة السهم الفضي، أرغب في الاستفسار عن خدمات غسيل السيارات في المواقف بدبي.';
-    const waHref = buildWaUrl(quickText);
-    const display = state.displayPhone || formatDisplayPhone(state.whatsappNumber);
-
-    document.querySelectorAll('[data-wa-quick]').forEach((el) => {
-      el.setAttribute('href', waHref);
-    });
-    document.querySelectorAll('[data-tel-link]').forEach((el) => {
-      el.setAttribute('href', `tel:+${sanitizePhone(state.whatsappNumber)}`);
-    });
-    document.querySelectorAll('[data-phone-display]').forEach((el) => {
-      el.textContent = display;
-    });
-
-    const activeCount = state.offers.filter((o) => o.active).length;
-    document.querySelectorAll('[data-active-offers-count]').forEach((el) => {
-      el.textContent = String(activeCount);
-    });
-  }
-
-  // ---------- Render Core Pricing Cards ----------
+  // ---------- Render Core 6 Packages & Add-ons ----------
   function renderCorePackages() {
     const grid = document.getElementById('corePricingGrid');
     if (!grid) return;
-
-    const salon = state.corePackages.salon;
-    const suv = state.corePackages.suv;
-
-    const imgSalon = window.__ASSETS__?.sedan || 'assets/sedan.jpg';
-    const imgSuv = window.__ASSETS__?.suv || 'assets/suv.jpg';
-
-    grid.innerHTML = [
-      { data: salon, img: imgSalon, key: 'salon', featured: false },
-      { data: suv, img: imgSuv, key: 'suv', featured: true }
-    ]
-      .map(
-        ({ data, img, key, featured }) => `
-        <article class="package-card ${featured ? 'featured' : ''}">
-          <div class="package-media">
-            <img src="${img}" alt="${escapeHtml(data.title)}" loading="lazy" />
-            <span class="package-tag">${escapeHtml(data.tag)}</span>
-          </div>
-          <div class="package-body">
-            <div class="package-top">
-              <div>
-                <h3 class="package-name">${escapeHtml(data.title)}</h3>
-                <div class="package-en ltr">${escapeHtml(data.enTitle)}</div>
-              </div>
-              <div class="package-price">
-                <span class="price-amount num">${escapeHtml(data.price)}</span>
-                <span class="price-unit">${escapeHtml(data.currency)}</span>
-              </div>
+    grid.innerHTML = state.corePackages
+      .map((pkg) => {
+        const title = isAr() ? pkg.titleAr : pkg.titleEn;
+        const tag = isAr() ? pkg.tagAr : pkg.tagEn;
+        const feats = isAr() ? pkg.featuresAr : pkg.featuresEn;
+        return `
+          <article class="package-card ${pkg.featured ? 'featured' : ''}">
+            <div class="package-media">
+              <img src="${escapeHtml(pkg.img || 'assets/sedan.jpg')}" alt="${escapeHtml(title)}" loading="lazy" />
+              <span class="package-tag">${escapeHtml(tag)}</span>
             </div>
-            <ul class="package-features">
-              ${(data.features || [])
-                .map(
-                  (feat) => `
-                  <li>
-                    <span class="check-icon">${getCheckSvg()}</span>
-                    <span>${escapeHtml(feat)}</span>
-                  </li>
-                `
-                )
-                .join('')}
-            </ul>
-            <button type="button" class="btn ${featured ? 'btn-gold' : 'btn-silver-outline'} btn-block" data-select-core="${key}">
-              <span>اختر الباقة واحجز الآن</span>
-              ${getArrowSvg()}
-            </button>
-          </div>
-        </article>
-      `
-      )
+            <div class="package-body">
+              <div class="package-top">
+                <div>
+                  <h3 class="package-name">${escapeHtml(title)}</h3>
+                  <div class="package-en ltr">${escapeHtml(pkg.titleEn)}</div>
+                </div>
+                <div class="package-price">
+                  <span class="price-amount num">${escapeHtml(pkg.price)}</span>
+                  <span class="price-unit">${isAr() ? 'درهم' : 'AED'}</span>
+                </div>
+              </div>
+              <ul class="package-features">
+                ${(feats || []).map((f) => `<li><span class="check-icon"><svg><use href="#icCheck"></use></svg></span><span>${escapeHtml(f)}</span></li>`).join('')}
+              </ul>
+              <button type="button" class="btn ${pkg.featured ? 'btn-gold' : 'btn-silver-outline'} btn-block" data-select-pkg="${escapeHtml(pkg.id)}">
+                <span>${isAr() ? 'اختر هذه الباقة' : 'Select Package'}</span>
+              </button>
+            </div>
+          </article>`;
+      })
       .join('');
 
-    // Update vehicle toggle sub-prices in booking form
-    const salonSub = document.getElementById('togglePriceSalon');
-    const suvSub = document.getElementById('togglePriceSuv');
-    if (salonSub) salonSub.textContent = `ابتداءً من ${salon.price} درهم`;
-    if (suvSub) suvSub.textContent = `ابتداءً من ${suv.price} درهم`;
+    const sedan = state.corePackages.find((p) => p.id === 'pkg-sedan');
+    const suv = state.corePackages.find((p) => p.id === 'pkg-suv');
+    const subS = document.getElementById('togglePriceSalon');
+    const subU = document.getElementById('togglePriceSuv');
+    if (subS && sedan) subS.textContent = `${sedan.price} ${isAr() ? 'درهم' : 'AED'}`;
+    if (subU && suv) subU.textContent = `${suv.price} ${isAr() ? 'درهم' : 'AED'}`;
 
-    grid.querySelectorAll('[data-select-core]').forEach((btn) => {
+    grid.querySelectorAll('[data-select-pkg]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-select-core');
-        const pkg = state.corePackages[key];
-        setVehicleType(pkg.vehicleType);
-        const selectEl = document.getElementById('bookPackage');
-        if (selectEl) selectEl.value = pkg.id;
-        updateWhatsAppPreview();
-        document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(`تم اختيار: ${pkg.title}`);
+        const id = btn.getAttribute('data-select-pkg');
+        const pkg = state.corePackages.find((p) => p.id === id);
+        if (!pkg) return;
+        if (pkg.vehicleType === 'صالون' || pkg.vehicleType === 'دفع رباعي') setVehicleType(pkg.vehicleType);
+        const sel = document.getElementById('bookPackage');
+        if (sel) sel.value = pkg.id;
+        updateBookingSummary();
+        document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+        showToast(`${isAr() ? 'تم اختيار' : 'Selected'}: ${isAr() ? pkg.titleAr : pkg.titleEn}`);
       });
     });
   }
 
-  // ---------- Render Monthly Subscriptions & Promo Offers ----------
+  function renderAddons() {
+    const showGrid = document.getElementById('addonsShowcaseGrid');
+    const checksWrap = document.getElementById('bookingAddonsChecks');
+    if (showGrid) {
+      showGrid.innerHTML = state.addons
+        .map(
+          (a) => `
+          <div class="addon-card">
+            <div class="addon-card-name">${escapeHtml(isAr() ? a.titleAr : a.titleEn)}</div>
+            <div class="addon-card-desc">${escapeHtml(isAr() ? a.descAr : a.descEn)}</div>
+            <div class="addon-card-price num">+${escapeHtml(a.price)} ${isAr() ? 'درهم' : 'AED'}</div>
+          </div>`
+        )
+        .join('');
+    }
+    if (checksWrap) {
+      const checkedIds = new Set(Array.from(checksWrap.querySelectorAll('input:checked')).map((el) => el.value));
+      checksWrap.innerHTML = state.addons
+        .map(
+          (a) => `
+          <label class="addon-check-item">
+            <span class="addon-check-left">
+              <input type="checkbox" name="bookingAddon" value="${escapeHtml(a.id)}" ${checkedIds.has(a.id) ? 'checked' : ''} />
+              <span>${escapeHtml(isAr() ? a.titleAr : a.titleEn)}</span>
+            </span>
+            <span class="addon-check-price num">+${escapeHtml(a.price)} AED</span>
+          </label>`
+        )
+        .join('');
+      checksWrap.querySelectorAll('input').forEach((inp) => inp.addEventListener('change', updateBookingSummary));
+    }
+  }
+
   function renderOffersSection() {
     const grid = document.getElementById('offersGrid');
     if (!grid) return;
-
-    const activeOffers = state.offers.filter((o) => o.active);
-    const filtered =
-      activeOfferFilter === 'الكل'
-        ? activeOffers
-        : activeOffers.filter((o) => o.category === activeOfferFilter);
-
-    if (filtered.length === 0) {
-      grid.innerHTML = `
-        <div class="offers-empty">
-          <p style="margin-bottom: 14px;">لا توجد عروض نشطة ضمن هذا التصنيف حالياً.</p>
-          <button type="button" class="btn btn-silver-outline btn-sm" id="emptyOpenDashBtn">إضافة عرض جديد من لوحة العروض</button>
-        </div>
-      `;
-      document.getElementById('emptyOpenDashBtn')?.addEventListener('click', () => switchView('dashboard', null, 'offers'));
+    const active = state.offers.filter((o) => o.active);
+    const list = activeOfferFilter === 'الكل' ? active : active.filter((o) => o.category === activeOfferFilter);
+    if (!list.length) {
+      grid.innerHTML = `<div class="offers-empty">${isAr() ? 'لا توجد عروض في هذا التصنيف حالياً.' : 'No active offers in this category.'}</div>`;
       return;
     }
-
-    grid.innerHTML = filtered
+    grid.innerHTML = list
       .map(
-        (offer) => `
+        (o) => `
         <article class="offer-card">
           <div class="offer-card-head">
             <div class="offer-meta-row">
-              <span class="offer-cat">${escapeHtml(offer.category)}</span>
-              <span class="offer-vehicle">${escapeHtml(offer.vehicleType === 'الكل' ? 'صالون ودفع رباعي' : offer.vehicleType)}</span>
+              <span class="offer-cat">${escapeHtml(o.category)}</span>
+              <span class="offer-vehicle">${escapeHtml(o.vehicleType)}</span>
             </div>
-            ${offer.badge ? `<span class="offer-cat" style="background: rgba(255,255,255,0.06); border-color: rgba(200,207,217,0.22); color: #eef1f6;">${escapeHtml(offer.badge)}</span>` : ''}
+            ${o.badge ? `<span class="offer-cat">${escapeHtml(o.badge)}</span>` : ''}
           </div>
-          <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
-          <p class="offer-desc">${escapeHtml(offer.description)}</p>
-          <ul class="offer-bullets">
-            ${(offer.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}
-          </ul>
+          <h3 class="offer-title">${escapeHtml(o.title)}</h3>
+          <p class="offer-desc">${escapeHtml(o.description)}</p>
+          <ul class="offer-bullets">${(o.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
           <div class="offer-footer">
             <div class="offer-price-box">
-              <span class="offer-price-now">${escapeHtml(offer.priceText)}</span>
-              ${offer.originalPriceText ? `<span class="offer-price-old">${escapeHtml(offer.originalPriceText)}</span>` : ''}
+              <span class="offer-price-now">${escapeHtml(o.priceText)}</span>
+              ${o.originalPriceText ? `<span class="offer-price-old">${escapeHtml(o.originalPriceText)}</span>` : ''}
             </div>
-            <button type="button" class="btn btn-gold btn-sm" data-book-offer="${escapeHtml(offer.id)}">
-              <span>احجز هذا العرض</span>
-              ${getArrowSvg()}
-            </button>
+            <button type="button" class="btn btn-gold btn-sm" data-book-offer="${escapeHtml(o.id)}">${isAr() ? 'احجز العرض' : 'Book Offer'}</button>
           </div>
-        </article>
-      `
+        </article>`
       )
       .join('');
 
     grid.querySelectorAll('[data-book-offer]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-book-offer');
-        const offer = state.offers.find((o) => o.id === id);
-        if (!offer) return;
-        if (offer.vehicleType === 'صالون' || offer.vehicleType === 'دفع رباعي') {
-          setVehicleType(offer.vehicleType);
-        }
-        const selectEl = document.getElementById('bookPackage');
-        if (selectEl) selectEl.value = offer.id;
-        updateWhatsAppPreview();
-        document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(`تم اختيار العرض: ${offer.title}`);
+        const sel = document.getElementById('bookPackage');
+        if (sel) sel.value = id;
+        updateBookingSummary();
+        document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
       });
     });
   }
 
-  // ---------- Booking Form Logic ----------
   function populateBookingPackageOptions() {
-    const select = document.getElementById('bookPackage');
-    if (!select) return;
-    const prevValue = select.value;
-
-    const salon = state.corePackages.salon;
-    const suv = state.corePackages.suv;
+    const sel = document.getElementById('bookPackage');
+    if (!sel) return;
+    const prev = sel.value;
+    let html = `<optgroup label="${isAr() ? 'الباقات الأساسية (60–350 درهم)' : 'Core Packages (60–350 AED)'}">`;
+    state.corePackages.forEach((p) => {
+      html += `<option value="${escapeHtml(p.id)}">${escapeHtml(isAr() ? p.titleAr : p.titleEn)} — ${p.price} AED</option>`;
+    });
+    html += `</optgroup>`;
     const activeOffers = state.offers.filter((o) => o.active);
-
-    let html = `
-      <optgroup label="الباقات الأساسية">
-        <option value="${escapeHtml(salon.id)}">${escapeHtml(salon.title)} — ${escapeHtml(salon.price)} درهم</option>
-        <option value="${escapeHtml(suv.id)}">${escapeHtml(suv.title)} — ${escapeHtml(suv.price)} درهم</option>
-      </optgroup>
-    `;
-
-    if (activeOffers.length > 0) {
-      html += `<optgroup label="الاشتراكات الشهرية والعروض النشطة">`;
-      activeOffers.forEach((offer) => {
-        html += `<option value="${escapeHtml(offer.id)}">${escapeHtml(offer.title)} (${escapeHtml(offer.priceText)})</option>`;
+    if (activeOffers.length) {
+      html += `<optgroup label="${isAr() ? 'الاشتراكات الشهرية والعروض' : 'Monthly Plans & Offers'}">`;
+      activeOffers.forEach((o) => {
+        html += `<option value="${escapeHtml(o.id)}">${escapeHtml(o.title)} — ${escapeHtml(o.priceText)}</option>`;
       });
       html += `</optgroup>`;
     }
-
-    select.innerHTML = html;
-
-    if (prevValue && select.querySelector(`option[value="${CSS.escape(prevValue)}"]`)) {
-      select.value = prevValue;
-    } else {
-      const vType = document.getElementById('bookVehicleType')?.value || 'صالون';
-      select.value = vType === 'دفع رباعي' ? suv.id : salon.id;
-    }
+    sel.innerHTML = html;
+    if (prev && sel.querySelector(`option[value="${CSS.escape(prev)}"]`)) sel.value = prev;
   }
 
   function setVehicleType(type) {
-    const hiddenInput = document.getElementById('bookVehicleType');
-    if (hiddenInput) hiddenInput.value = type;
-
-    document.querySelectorAll('[data-vehicle-btn]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-vehicle-btn') === type);
-    });
-
-    // Smartly switch between core packages when a core package is currently selected
-    const selectEl = document.getElementById('bookPackage');
-    if (selectEl) {
-      if (selectEl.value === state.corePackages.salon.id || selectEl.value === state.corePackages.suv.id) {
-        selectEl.value = type === 'دفع رباعي' ? state.corePackages.suv.id : state.corePackages.salon.id;
-      }
+    const hidden = document.getElementById('bookVehicleType');
+    if (hidden) hidden.value = type;
+    document.querySelectorAll('[data-vehicle-btn]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-vehicle-btn') === type));
+    const sel = document.getElementById('bookPackage');
+    if (sel && (sel.value === 'pkg-sedan' || sel.value === 'pkg-suv')) {
+      sel.value = type === 'دفع رباعي' ? 'pkg-suv' : 'pkg-sedan';
     }
-
-    updateWhatsAppPreview();
+    updateBookingSummary();
   }
 
-  function getSelectedPackageDetails() {
-    const selectEl = document.getElementById('bookPackage');
-    const id = selectEl?.value || '';
-    if (id === state.corePackages.salon.id) {
-      const p = state.corePackages.salon;
-      return {
-        id: p.id,
-        name: p.title,
-        price: `${p.price} درهم`,
-        priceNumeric: Number(p.price),
-        label: `${p.title} (${p.price} درهم)`
-      };
+  // ---------- Live Pricing Engine (Add-ons + Fleet Discount + Coupon + 5% VAT) ----------
+  function calculateOrderPricing() {
+    const pkgId = document.getElementById('bookPackage')?.value || 'pkg-sedan';
+    const core = state.corePackages.find((p) => p.id === pkgId);
+    const offer = !core ? state.offers.find((o) => o.id === pkgId) : null;
+    const basePrice = Number(core ? core.price : offer?.price || 60);
+    const pkgName = core ? (isAr() ? core.titleAr : core.titleEn) : (offer?.title || 'Standard Wash');
+
+    const selectedAddonIds = Array.from(document.querySelectorAll('input[name="bookingAddon"]:checked')).map((el) => el.value);
+    const selectedAddons = state.addons.filter((a) => selectedAddonIds.includes(a.id));
+    const addonsTotal = selectedAddons.reduce((sum, a) => sum + Number(a.price || 0), 0);
+
+    const carCount = Math.max(1, Number(document.getElementById('bookCarCount')?.value || 1));
+    const gross = (basePrice + addonsTotal) * carCount;
+
+    const fleetPercent = carCount === 2 ? 10 : carCount >= 3 ? 15 : 0;
+    const fleetDiscount = Math.round(((gross * fleetPercent) / 100) * 100) / 100;
+
+    let couponPercent = 0;
+    if (appliedCoupon && appliedCoupon.active) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (!appliedCoupon.expiry || appliedCoupon.expiry >= today) {
+        couponPercent = Number(appliedCoupon.percent || 0);
+      }
     }
-    if (id === state.corePackages.suv.id) {
-      const p = state.corePackages.suv;
-      return {
-        id: p.id,
-        name: p.title,
-        price: `${p.price} درهم`,
-        priceNumeric: Number(p.price),
-        label: `${p.title} (${p.price} درهم)`
-      };
-    }
-    const offer = state.offers.find((o) => o.id === id);
-    if (offer) {
-      return {
-        id: offer.id,
-        name: offer.title,
-        price: offer.priceText,
-        priceNumeric: null,
-        label: `${offer.title} (${offer.priceText})`
-      };
-    }
-    const fallbackLabel = selectEl?.selectedOptions?.[0]?.textContent || 'باقة الغسيل العادي';
+    const afterFleet = gross - fleetDiscount;
+    const couponDiscount = Math.round(((afterFleet * couponPercent) / 100) * 100) / 100;
+    const finalTotal = Math.max(0, Math.round((afterFleet - couponDiscount) * 100) / 100);
+    const vatIncluded = Math.round(((finalTotal * 5) / 105) * 100) / 100;
+
     return {
-      id,
-      name: fallbackLabel,
-      price: '',
-      priceNumeric: null,
-      label: fallbackLabel
+      pkgId,
+      pkgName,
+      basePrice,
+      selectedAddons,
+      addonsTotal,
+      carCount,
+      gross,
+      fleetPercent,
+      fleetDiscount,
+      couponCode: couponPercent ? appliedCoupon.code : '',
+      couponPercent,
+      couponDiscount,
+      vatIncluded,
+      finalTotal
     };
   }
 
-  function getSelectedPackageLabel() {
-    return getSelectedPackageDetails().label;
-  }
-
-  async function saveBookingToFirestore(bookingData) {
-    if (!db) return { saved: false, id: null, reason: 'unavailable' };
-    try {
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('firestore-timeout')), 6000)
-      );
-      const writePromise = addDoc(collection(db, 'bookings'), bookingData);
-      const docRef = await Promise.race([writePromise, timeoutPromise]);
-      return { saved: true, id: docRef.id, reason: null };
-    } catch (err) {
-      console.warn('Firestore booking save warning:', err);
-      return { saved: false, id: null, reason: err?.code || err?.message || 'error' };
-    }
-  }
-
-  function composeBookingMessage() {
+  function composeBookingMessage(refId) {
+    const p = calculateOrderPricing();
     const name = document.getElementById('bookName')?.value.trim() || '—';
     const phone = document.getElementById('bookPhone')?.value.trim() || '—';
-    const vehicleType = document.getElementById('bookVehicleType')?.value || 'صالون';
-    const pkg = getSelectedPackageLabel();
-    const location = document.getElementById('bookLocation')?.value.trim() || '—';
+    const veh = document.getElementById('bookVehicleType')?.value || 'صالون';
     const plate = document.getElementById('bookPlate')?.value.trim() || '—';
+    const color = document.getElementById('bookColor')?.value.trim() || '';
+    const loc = document.getElementById('bookLocation')?.value.trim() || '—';
+    const tower = document.getElementById('bookTower')?.value.trim() || '';
+    const slot = document.getElementById('bookSlot')?.value.trim() || '';
+    const gps = document.getElementById('bookGpsCoords')?.value || '';
+    const schedMode = document.getElementById('bookScheduleMode')?.value || 'فوري';
+    const schedDate = document.getElementById('bookScheduleDate')?.value || '';
+    const payMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'كاش';
+    const mbankRef = document.getElementById('bookMbankRef')?.value.trim() || '';
     const notes = document.getElementById('bookNotes')?.value.trim() || '';
 
     const lines = [
-      'السلام عليكم، أرغب في تأكيد حجز غسيل سيارة عبر موقع السهم الفضي ✨',
-      '———————————————',
-      `👤 الاسم: ${name}`,
-      `📞 رقم الهاتف: ${phone}`,
-      `🚘 نوع السيارة: ${vehicleType}`,
-      `🧼 الباقة المختارة: ${pkg}`,
-      `📍 الموقع في دبي: ${location}`,
-      `🔢 رقم اللوحة: ${plate}`
-    ];
-
-    if (notes) {
-      lines.push(`📝 تفاصيل إضافية / رقم الموقف: ${notes}`);
-    }
-
-    lines.push('———————————————');
-    lines.push('شركة السهم الفضي لغسيل السيارات في المواقف — دبي');
-
+      'السلام عليكم — حجز جديد عبر تطبيق السهم الفضي',
+      '————————————',
+      refId ? `رقم الطلب: ${refId}` : '',
+      `الاسم: ${name}`,
+      `الهاتف: ${phone}`,
+      `السيارة: ${veh}${color ? ` (${color})` : ''} × ${p.carCount}`,
+      `اللوحة: ${plate}`,
+      `الباقة: ${p.pkgName} (${p.basePrice} AED)`,
+      p.selectedAddons.length ? `الإضافات: ${p.selectedAddons.map((a) => `${a.titleAr} (+${a.price})`).join(', ')}` : '',
+      p.fleetPercent ? `خصم الأسطول: ${p.fleetPercent}% (-${p.fleetDiscount} AED)` : '',
+      p.couponCode ? `كوبون ${p.couponCode}: -${p.couponDiscount} AED` : '',
+      `الإجمالي النهائي: ${p.finalTotal} AED (شامل VAT 5%)`,
+      `الدفع: ${payMethod}${mbankRef ? ` | مرجع: ${mbankRef}` : ''}`,
+      `الموعد: ${schedMode}${schedDate ? ` ${schedDate}` : ''}`,
+      `الموقع: ${loc}${tower ? ` — ${tower}` : ''}${slot ? ` | موقف ${slot}` : ''}`,
+      gps ? `GPS: https://maps.google.com/?q=${gps}` : '',
+      notes ? `ملاحظات: ${notes}` : '',
+      refId ? `التتبع الحي: ${location.origin}${location.pathname}?track=${refId}` : '',
+      '————————————',
+      `السهم الفضي — دبي | رخصة ${OFFICIAL_LICENSE}`
+    ].filter(Boolean);
     return lines.join('\n');
   }
 
-  function updateWhatsAppPreview() {
+  function updateBookingSummary() {
+    const p = calculateOrderPricing();
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('pbBase', `${p.basePrice} AED`);
+    setTxt('pbAddons', `${p.addonsTotal} AED`);
+    setTxt('pbCars', `×${p.carCount}`);
+    setTxt('pbFleet', `-${p.fleetDiscount} AED (${p.fleetPercent}%)`);
+    document.getElementById('pbFleetRow')?.classList.toggle('hidden', p.fleetPercent === 0);
+    setTxt('pbCoupon', `-${p.couponDiscount} AED (${p.couponCode})`);
+    document.getElementById('pbCouponRow')?.classList.toggle('hidden', p.couponPercent === 0);
+    setTxt('pbVat', `${p.vatIncluded} AED`);
+    setTxt('pbTotal', `${p.finalTotal} AED`);
+
     const bubble = document.getElementById('waPreviewBubble');
-    if (!bubble) return;
-    const rawText = composeBookingMessage();
-    const phone = document.getElementById('bookPhone')?.value.trim() || '—';
-    const plate = document.getElementById('bookPlate')?.value.trim() || '—';
-    let html = escapeHtml(rawText);
-    if (phone !== '—') {
-      const escPhone = escapeHtml(phone);
-      html = html.replace(escPhone, `<bdi dir="ltr">${escPhone}</bdi>`);
+    if (bubble) bubble.textContent = composeBookingMessage('');
+
+    const ibanEl = document.getElementById('displayMbankIban');
+    if (ibanEl) ibanEl.textContent = state.mbankIban || 'AE000000000000000000000';
+    const receiptBtn = document.getElementById('sendReceiptWaBtn');
+    if (receiptBtn) {
+      receiptBtn.href = buildWaUrl(`إيصال تحويل بنكي Mbank — السهم الفضي\nالمبلغ: ${p.finalTotal} AED\nالمرجع: ${document.getElementById('bookMbankRef')?.value || '—'}`);
     }
-    if (plate !== '—') {
-      const escPlate = escapeHtml(plate);
-      html = html.replace(escPlate, `<bdi dir="ltr">${escPlate}</bdi>`);
-    }
-    bubble.innerHTML = html;
   }
 
-  function validateField(inputId, errorId, condition) {
-    const input = document.getElementById(inputId);
-    const error = document.getElementById(errorId);
-    if (!input || !error) return true;
-    input.classList.toggle('invalid', !condition);
-    error.classList.toggle('visible', !condition);
-    return condition;
-  }
-
-  async function handleBookingSubmit(e) {
-    e.preventDefault();
-    const name = document.getElementById('bookName').value.trim();
-    const phone = document.getElementById('bookPhone').value.trim();
-    const vehicleType = document.getElementById('bookVehicleType')?.value || 'صالون';
-    const location = document.getElementById('bookLocation').value.trim();
-    const plate = document.getElementById('bookPlate').value.trim();
-    const notes = document.getElementById('bookNotes')?.value.trim() || '';
-
-    const ok1 = validateField('bookName', 'errName', name.length >= 2);
-    const ok2 = validateField('bookPhone', 'errPhone', phone.replace(/[^\d]/g, '').length >= 8);
-    const ok3 = validateField('bookLocation', 'errLocation', location.length >= 2);
-    const ok4 = validateField('bookPlate', 'errPlate', plate.length >= 2);
-
-    if (!ok1 || !ok2 || !ok3 || !ok4) {
-      showToast('يرجى إكمال الحقول المطلوبة لإتمام الحجز');
+  // ---------- Voice Input (Web Speech API) ----------
+  function startVoiceInput(targetInputId, btnEl) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast(isAr() ? 'متصفحك لا يدعم الإدخال الصوتي.' : 'Voice input is not supported in this browser.');
       return;
     }
-
-    const pkg = getSelectedPackageDetails();
-    const submitBtn = document.getElementById('submitWaBtn');
-    const submitLabel = submitBtn?.querySelector('span');
-    const originalLabel = submitLabel?.textContent || 'تأكيد الحجز عبر واتساب';
-
-    if (submitBtn) submitBtn.disabled = true;
-    if (submitLabel) submitLabel.textContent = 'جاري حفظ الحجز وتحويلك لواتساب...';
-
-    const bookingPayload = {
-      customerName: name,
-      phone,
-      vehicleType,
-      packageId: pkg.id,
-      packageName: pkg.name,
-      packagePrice: pkg.price,
-      packagePriceNumeric: pkg.priceNumeric,
-      packageSummary: pkg.label,
-      location,
-      plateNumber: plate,
-      notes,
-      bookingTime: new Date().toISOString(),
-      createdAt: serverTimestamp(),
-      status: 'جديد',
-      source: 'website'
-    };
-
-    try {
-      const saveResult = await saveBookingToFirestore(bookingPayload);
-      const baseMessage = composeBookingMessage();
-      const fullMessage = saveResult.saved && saveResult.id
-        ? `${baseMessage}\n🆔 رقم مرجع الطلب: ${saveResult.id.slice(0, 8).toUpperCase()}`
-        : baseMessage;
-      const waUrl = buildWaUrl(fullMessage);
-
-      const feedback = document.getElementById('bookingFeedback');
-      if (feedback) {
-        const dbStatusLine = saveResult.saved && saveResult.id
-          ? `تم حفظ طلبك في نظام الحجوزات بنجاح (رقم المرجع: <bdi dir="ltr" class="num">${escapeHtml(saveResult.id.slice(0, 8).toUpperCase())}</bdi>).<br/>`
-          : '';
-        feedback.innerHTML = `
-          <strong>تم تجهيز طلب الحجز بنجاح!</strong><br/>
-          ${dbStatusLine}
-          سيتم فتح محادثة واتساب الآن. إذا لم تفتح تلقائياً،
-          <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">اضغط هنا لإرسال الحجز مباشرة عبر واتساب</a>.
-        `;
-        feedback.classList.add('visible');
-      }
-
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-      showToast(
-        saveResult.saved
-          ? 'تم حفظ الحجز بنجاح وجاري تحويلك إلى واتساب...'
-          : 'تم تجهيز الحجز وجاري تحويلك إلى واتساب...'
-      );
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-      if (submitLabel) submitLabel.textContent = originalLabel;
-    }
-  }
-
-  async function copyBookingMessage() {
-    const text = composeBookingMessage();
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast('تم نسخ رسالة الحجز بنجاح');
-    } catch (err) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      showToast('تم نسخ رسالة الحجز بنجاح');
-    }
-  }
-
-  // ---------- Internal Offers Dashboard ----------
-  function renderDashboard() {
-    const activeCount = state.offers.filter((o) => o.active).length;
-    const subCount = state.offers.filter((o) => o.category === 'اشتراك شهري').length;
-    const pausedCount = state.offers.length - activeCount;
-
-    const elActive = document.getElementById('statActiveOffers');
-    const elSub = document.getElementById('statMonthlySubs');
-    const elPaused = document.getElementById('statPausedOffers');
-    const elPhone = document.getElementById('statWhatsapp');
-
-    if (elActive) elActive.textContent = String(activeCount);
-    if (elSub) elSub.textContent = String(subCount);
-    if (elPaused) elPaused.textContent = String(pausedCount);
-    if (elPhone) elPhone.textContent = state.displayPhone || formatDisplayPhone(state.whatsappNumber);
-
-    // Fill quick settings
-    const setWa = document.getElementById('setWhatsappNumber');
-    const setSalon = document.getElementById('setSalonPrice');
-    const setSuv = document.getElementById('setSuvPrice');
-    if (setWa) setWa.value = sanitizePhone(state.whatsappNumber);
-    if (setSalon) setSalon.value = String(state.corePackages.salon.price);
-    if (setSuv) setSuv.value = String(state.corePackages.suv.price);
-
-    renderDashboardOfferList();
-  }
-
-  function renderDashboardOfferList() {
-    const list = document.getElementById('dashOfferList');
-    if (!list) return;
-
-    const query = (document.getElementById('dashSearch')?.value || '').trim().toLowerCase();
-    const catFilter = document.getElementById('dashCatFilter')?.value || 'الكل';
-
-    const items = state.offers.filter((o) => {
-      const matchCat = catFilter === 'الكل' || o.category === catFilter;
-      const matchQ =
-        !query ||
-        o.title.toLowerCase().includes(query) ||
-        o.description.toLowerCase().includes(query) ||
-        o.category.toLowerCase().includes(query);
-      return matchCat && matchQ;
-    });
-
-    if (items.length === 0) {
-      list.innerHTML = `<div class="offers-empty">لا توجد عروض مطابقة لنتيجة البحث الحالية.</div>`;
-      return;
-    }
-
-    list.innerHTML = items
-      .map((o) => {
-        const isConfirming = pendingDeleteId === o.id;
-        return `
-        <div class="dash-offer-item ${o.active ? '' : 'paused'}">
-          <div class="dash-offer-top">
-            <div>
-              <div class="dash-offer-title">${escapeHtml(o.title)}</div>
-              <div class="dash-offer-meta" style="margin-top: 6px;">
-                <span>${escapeHtml(o.category)}</span>
-                <span>•</span>
-                <span>${escapeHtml(o.vehicleType === 'الكل' ? 'صالون ودفع رباعي' : o.vehicleType)}</span>
-                <span>•</span>
-                <strong style="color: var(--gold-bright);">${escapeHtml(o.priceText)}</strong>
-                ${o.originalPriceText ? `<span style="text-decoration: line-through; color: var(--text-muted);">${escapeHtml(o.originalPriceText)}</span>` : ''}
-              </div>
-            </div>
-            <span class="status-pill ${o.active ? 'status-active' : 'status-paused'}">${o.active ? 'نشط على الموقع' : 'متوقف مؤقتاً'}</span>
-          </div>
-          <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.6;">${escapeHtml(o.description)}</p>
-          <div class="dash-offer-actions">
-            <button type="button" class="btn btn-ghost btn-sm" data-dash-toggle="${escapeHtml(o.id)}">${o.active ? 'إيقاف العرض' : 'تفعيل العرض'}</button>
-            <button type="button" class="btn btn-silver-outline btn-sm" data-dash-edit="${escapeHtml(o.id)}">تعديل</button>
-            ${
-              isConfirming
-                ? `
-                  <button type="button" class="btn btn-danger-ghost btn-sm" data-dash-confirm-del="${escapeHtml(o.id)}">تأكيد الحذف</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-dash-cancel-del>إلغاء</button>
-                `
-                : `<button type="button" class="btn btn-danger-ghost btn-sm" data-dash-del="${escapeHtml(o.id)}">حذف</button>`
-            }
-          </div>
-        </div>
-      `;
-      })
-      .join('');
-
-    list.querySelectorAll('[data-dash-toggle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-dash-toggle');
-        const offer = state.offers.find((o) => o.id === id);
-        if (!offer) return;
-        offer.active = !offer.active;
-        syncAllViews();
-        showToast(offer.active ? 'تم تفعيل العرض على الموقع' : 'تم إيقاف العرض مؤقتاً');
-      });
-    });
-
-    list.querySelectorAll('[data-dash-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-dash-edit');
-        startEditOffer(id);
-      });
-    });
-
-    list.querySelectorAll('[data-dash-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pendingDeleteId = btn.getAttribute('data-dash-del');
-        renderDashboardOfferList();
-      });
-    });
-
-    list.querySelectorAll('[data-dash-cancel-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pendingDeleteId = null;
-        renderDashboardOfferList();
-      });
-    });
-
-    list.querySelectorAll('[data-dash-confirm-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-dash-confirm-del');
-        state.offers = state.offers.filter((o) => o.id !== id);
-        pendingDeleteId = null;
-        if (editingOfferId === id) resetOfferForm();
-        syncAllViews();
-        showToast('تم حذف العرض بنجاح');
-      });
-    });
-  }
-
-  function startEditOffer(id) {
-    const offer = state.offers.find((o) => o.id === id);
-    if (!offer) return;
-    editingOfferId = id;
-
-    document.getElementById('offerFormHeading').textContent = 'تعديل العرض المحدد';
-    document.getElementById('offerSubmitBtn').textContent = 'حفظ التعديلات';
-    document.getElementById('offerCancelEditBtn').classList.remove('hidden');
-
-    document.getElementById('offTitle').value = offer.title;
-    document.getElementById('offCategory').value = offer.category;
-    document.getElementById('offVehicle').value = offer.vehicleType;
-    document.getElementById('offPrice').value = offer.priceText;
-    document.getElementById('offOldPrice').value = offer.originalPriceText || '';
-    document.getElementById('offBadge').value = offer.badge || '';
-    document.getElementById('offDesc').value = offer.description;
-    document.getElementById('offFeatures').value = (offer.features || []).join('\n');
-    document.getElementById('offActive').checked = Boolean(offer.active);
-
-    document.getElementById('dashOfferFormCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  function resetOfferForm() {
-    editingOfferId = null;
-    document.getElementById('offerFormHeading').textContent = 'إضافة عرض أو اشتراك شهري جديد';
-    document.getElementById('offerSubmitBtn').textContent = 'إضافة العرض للموقع';
-    document.getElementById('offerCancelEditBtn').classList.add('hidden');
-    document.getElementById('dashOfferForm')?.reset();
-    document.getElementById('offActive').checked = true;
-  }
-
-  function handleOfferFormSubmit(e) {
-    e.preventDefault();
-    const title = document.getElementById('offTitle').value.trim();
-    const priceText = document.getElementById('offPrice').value.trim();
-    const description = document.getElementById('offDesc').value.trim();
-
-    if (!title || !priceText || !description) {
-      showToast('يرجى إدخال عنوان العرض والسعر والوصف');
-      return;
-    }
-
-    const features = document
-      .getElementById('offFeatures')
-      .value.split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    const payload = {
-      id: editingOfferId || `offer-${Date.now()}`,
-      title,
-      category: document.getElementById('offCategory').value,
-      vehicleType: document.getElementById('offVehicle').value,
-      priceText,
-      originalPriceText: document.getElementById('offOldPrice').value.trim(),
-      badge: document.getElementById('offBadge').value.trim(),
-      description,
-      features: features.length ? features : ['متوفر في جميع مواقف دبي', 'مواد آمنة 100% على طلاء السيارات'],
-      active: document.getElementById('offActive').checked
-    };
-
-    if (editingOfferId) {
-      const idx = state.offers.findIndex((o) => o.id === editingOfferId);
-      if (idx !== -1) state.offers[idx] = payload;
-      showToast('تم تحديث العرض بنجاح ونشره على الموقع');
-    } else {
-      state.offers.unshift(payload);
-      showToast('تمت إضافة العرض الجديد بنجاح ونشره على الموقع');
-    }
-
-    resetOfferForm();
-    syncAllViews();
-  }
-
-  function handleQuickSettingsSave(e) {
-    e.preventDefault();
-    const waDigits = sanitizePhone(document.getElementById('setWhatsappNumber').value);
-    const salonPrice = Number(document.getElementById('setSalonPrice').value);
-    const suvPrice = Number(document.getElementById('setSuvPrice').value);
-
-    if (waDigits.length < 9) {
-      showToast('يرجى إدخال رقم واتساب صحيح مع رمز الدولة (مثال: 971501541534)');
-      return;
-    }
-    if (!Number.isFinite(salonPrice) || salonPrice <= 0 || !Number.isFinite(suvPrice) || suvPrice <= 0) {
-      showToast('يرجى إدخال أسعار صالحة بالدرهم الإماراتي');
-      return;
-    }
-
-    state.whatsappNumber = waDigits;
-    state.displayPhone = formatDisplayPhone(waDigits);
-    state.corePackages.salon.price = salonPrice;
-    state.corePackages.suv.price = suvPrice;
-
-    syncAllViews();
-    showToast('تم حفظ الأسعار ورقم واتساب الشركة وتحديث الموقع فوراً');
-  }
-
-  function exportConfigJson() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'al-sahm-al-fedi-offers.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('تم تصدير ملف العروض والإعدادات (JSON)');
-  }
-
-  function importConfigJson(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!Array.isArray(parsed.offers) || !parsed.corePackages) {
-          throw new Error('Invalid format');
-        }
-        state = {
-          whatsappNumber: sanitizePhone(parsed.whatsappNumber || state.whatsappNumber),
-          displayPhone: parsed.displayPhone || formatDisplayPhone(parsed.whatsappNumber || state.whatsappNumber),
-          workingHours: parsed.workingHours || state.workingHours,
-          corePackages: {
-            salon: Object.assign({}, DEFAULT_STATE.corePackages.salon, parsed.corePackages.salon),
-            suv: Object.assign({}, DEFAULT_STATE.corePackages.suv, parsed.corePackages.suv)
-          },
-          offers: parsed.offers
-        };
-        syncAllViews();
-        showToast('تم استيراد العروض والإعدادات بنجاح');
-      } catch (err) {
-        showToast('تعذر قراءة الملف — تأكد من اختيار ملف JSON صالح');
+    const rec = new SpeechRec();
+    rec.lang = isAr() ? 'ar-AE' : 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    btnEl.classList.add('recording');
+    showToast(isAr() ? 'تحدث الآن...' : 'Listening...');
+    rec.onresult = (e) => {
+      const text = e.results?.[0]?.[0]?.transcript || '';
+      const inp = document.getElementById(targetInputId);
+      if (inp && text) {
+        inp.value = inp.value ? `${inp.value} ${text}` : text;
+        updateBookingSummary();
+        showToast(isAr() ? 'تم الإدخال الصوتي بنجاح' : 'Voice captured');
       }
     };
-    reader.readAsText(file);
+    rec.onerror = () => showToast(isAr() ? 'تعذر التعرف على الصوت' : 'Voice capture failed');
+    rec.onend = () => btnEl.classList.remove('recording');
+    try { rec.start(); } catch { btnEl.classList.remove('recording'); }
   }
 
-  // ---------- Firebase Auth & Firestore Bookings Admin ----------
-  function getAuthErrorMessage(err) {
-    const code = err?.code || '';
-    switch (code) {
-      case 'auth/invalid-email':
-        return 'صيغة البريد الإلكتروني غير صحيحة.';
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-      case 'auth/user-disabled':
-        return 'تم تعطيل حساب المشرف هذا من Firebase.';
-      case 'auth/too-many-requests':
-        return 'تم تجاوز عدد المحاولات المسموحة. يرجى الانتظار قليلاً ثم المحاولة مجدداً.';
-      case 'auth/network-request-failed':
-        return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
-      case 'auth/operation-not-allowed':
-        return 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في Firebase Console (Authentication → Sign-in method).';
-      default:
-        return `تعذر تسجيل الدخول (${code || 'خطأ غير متوقع'}).`;
-    }
-  }
-
-  function getFirestoreErrorMessage(err, actionLabel) {
-    const code = err?.code || '';
-    if (code === 'permission-denied') {
-      return `لا تملك صلاحية ${actionLabel} الحجوزات. يرجى التحقق من قواعد الأمان (Firestore Rules) في Firebase Console.`;
-    }
-    if (code === 'unavailable' || code === 'deadline-exceeded') {
-      return `تعذر الاتصال بقاعدة البيانات Firestore أثناء ${actionLabel} الحجوزات. تحقق من الإنترنت وحاول مجدداً.`;
-    }
-    return `حدث خطأ أثناء ${actionLabel} الحجوزات (${code || err?.message || 'error'}).`;
-  }
-
-  function getBookingTimestampMs(b) {
-    const created = b?.createdAt;
-    if (created && typeof created.toMillis === 'function') {
-      return created.toMillis();
-    }
-    if (created && typeof created.seconds === 'number') {
-      return created.seconds * 1000;
-    }
-    if (b?.bookingTime) {
-      const parsed = Date.parse(b.bookingTime);
-      if (!Number.isNaN(parsed)) return parsed;
-    }
-    return 0;
-  }
-
-  function formatBookingDate(b) {
-    const ms = getBookingTimestampMs(b);
-    if (!ms) return 'تاريخ غير محدد';
-    try {
-      return new Intl.DateTimeFormat('ar-AE', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Dubai'
-      }).format(new Date(ms));
-    } catch (err) {
-      return new Date(ms).toLocaleString();
-    }
-  }
-
-  function getBookingStatusClass(status) {
-    switch (status) {
-      case 'مؤكد':
-        return 'status-confirmed';
-      case 'قيد التنفيذ':
-        return 'status-progress';
-      case 'مكتمل':
-        return 'status-done';
-      case 'ملغي':
-        return 'status-cancelled';
-      case 'جديد':
-      default:
-        return 'status-new';
-    }
-  }
-
-  function normalizeCustomerWhatsapp(phone) {
-    let digits = String(phone || '').replace(/[^\d]/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('00')) digits = digits.slice(2);
-    else if (digits.startsWith('05') && digits.length === 10) digits = `971${digits.slice(1)}`;
-    else if (digits.startsWith('5') && digits.length === 9) digits = `971${digits}`;
-    return digits;
-  }
-
-  function sortBookingsList(list) {
-    return list.slice().sort((a, b) => getBookingTimestampMs(b) - getBookingTimestampMs(a));
-  }
-
-  function setBookingsError(message) {
-    const el = document.getElementById('bookingsErrorBanner');
-    if (!el) return;
-    if (!message) {
-      el.textContent = '';
-      el.classList.add('hidden');
+  // ---------- GPS Detection ----------
+  function detectDubaiGps() {
+    const out = document.getElementById('gpsReadout');
+    const hidden = document.getElementById('bookGpsCoords');
+    if (!navigator.geolocation) {
+      showToast(isAr() ? 'خدمة GPS غير مدعومة.' : 'GPS not supported.');
       return;
     }
-    el.textContent = message;
-    el.classList.remove('hidden');
-  }
-
-  function setBookingsSyncStatus(label, tone) {
-    const el = document.getElementById('bookingsSyncStatus');
-    if (!el) return;
-    el.textContent = label;
-    el.classList.remove('sync-live', 'sync-error');
-    if (tone === 'live') el.classList.add('sync-live');
-    if (tone === 'error') el.classList.add('sync-error');
-  }
-
-  function setAdminTab(tabName) {
-    activeAdminTab = tabName === 'offers' ? 'offers' : 'bookings';
-    const tabBookings = document.getElementById('adminTabBookings');
-    const tabOffers = document.getElementById('adminTabOffers');
-
-    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
-      const isMatch = btn.getAttribute('data-admin-tab-btn') === activeAdminTab;
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-selected', String(isMatch));
-    });
-
-    if (tabBookings) tabBookings.classList.toggle('hidden', activeAdminTab !== 'bookings');
-    if (tabOffers) tabOffers.classList.toggle('hidden', activeAdminTab !== 'offers');
-
-    if (activeAdminTab === 'offers') {
-      renderDashboard();
-    } else {
-      renderAdminBookings();
-    }
-  }
-
-  function syncAdminAuthView() {
-    const loadingEl = document.getElementById('adminAuthLoading');
-    const loginEl = document.getElementById('adminLoginSection');
-    const contentEl = document.getElementById('adminDashboardContent');
-    const emailEl = document.getElementById('adminUserEmail');
-
-    if (!authResolved && auth) {
-      loadingEl?.classList.remove('hidden');
-      loginEl?.classList.add('hidden');
-      contentEl?.classList.add('hidden');
-      return;
-    }
-
-    loadingEl?.classList.add('hidden');
-
-    if (!currentUser) {
-      loginEl?.classList.remove('hidden');
-      contentEl?.classList.add('hidden');
-      if (emailEl) emailEl.textContent = '—';
-      return;
-    }
-
-    loginEl?.classList.add('hidden');
-    contentEl?.classList.remove('hidden');
-    if (emailEl) emailEl.textContent = currentUser.email || 'مشرف';
-    setAdminTab(activeAdminTab);
-  }
-
-  function stopBookingsSubscription() {
-    if (typeof bookingsUnsubscribe === 'function') {
-      bookingsUnsubscribe();
-      bookingsUnsubscribe = null;
-    }
-  }
-
-  function subscribeToBookings() {
-    stopBookingsSubscription();
-    if (!db || !currentUser) return;
-
-    bookingsLoading = true;
-    setBookingsError('');
-    setBookingsSyncStatus('جاري التحميل...');
-    renderAdminBookings();
-
-    try {
-      const bookingsCol = collection(db, 'bookings');
-      bookingsUnsubscribe = onSnapshot(
-        bookingsCol,
-        (snapshot) => {
-          bookingsLoading = false;
-          bookings = sortBookingsList(
-            snapshot.docs.map((snap) => ({ id: snap.id, ...snap.data() }))
-          );
-          setBookingsError('');
-          setBookingsSyncStatus('مباشر • متزامن', 'live');
-          renderAdminBookings();
-        },
-        (err) => {
-          bookingsLoading = false;
-          console.warn('Firestore bookings listener error:', err);
-          setBookingsSyncStatus('تعذر المزامنة', 'error');
-          setBookingsError(getFirestoreErrorMessage(err, 'جلب'));
-          renderAdminBookings();
+    showToast(isAr() ? 'جاري تحديد موقعك بدقة...' : 'Detecting GPS location...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = `${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
+        if (hidden) hidden.value = coords;
+        if (out) {
+          out.textContent = `GPS: ${coords}`;
+          out.classList.remove('hidden');
         }
-      );
-    } catch (err) {
-      bookingsLoading = false;
-      setBookingsSyncStatus('تعذر الاتصال', 'error');
-      setBookingsError(getFirestoreErrorMessage(err, 'جلب'));
-      renderAdminBookings();
+        const locInp = document.getElementById('bookLocation');
+        if (locInp && !locInp.value.trim()) locInp.value = `Dubai GPS (${coords})`;
+        updateBookingSummary();
+        showToast(isAr() ? 'تم حفظ إحداثيات GPS بنجاح!' : 'GPS coordinates saved!');
+      },
+      () => showToast(isAr() ? 'تعذر الحصول على الموقع — يرجى السماح بالوصول.' : 'Location permission denied.')
+    );
+  }
+
+  // ---------- Browser Camera Plate Scanner (Lazy Tesseract.js OCR) ----------
+  let tesseractPromise = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tesseractPromise) return tesseractPromise;
+    tesseractPromise = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = () => resolve(window.Tesseract || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return tesseractPromise;
+  }
+
+  async function openCameraScanner() {
+    const modal = document.getElementById('cameraModal');
+    const video = document.getElementById('cameraVideo');
+    const status = document.getElementById('cameraStatus');
+    modal?.classList.remove('hidden');
+    if (status) { status.classList.add('hidden'); status.textContent = ''; }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (video) video.srcObject = cameraStream;
+    } catch {
+      if (status) {
+        status.textContent = isAr() ? 'تعذر تشغيل الكاميرا — تأكد من منح الإذن أو أدخل اللوحة يدوياً.' : 'Cannot access camera. Please allow permission or enter manually.';
+        status.className = 'admin-alert admin-alert-error';
+        status.classList.remove('hidden');
+      }
     }
   }
 
-  async function refreshBookingsManually() {
-    if (!db || !currentUser) return;
-    const btn = document.getElementById('refreshBookingsBtn');
+  function closeCameraScanner() {
+    document.getElementById('cameraModal')?.classList.add('hidden');
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((t) => t.stop());
+      cameraStream = null;
+    }
+  }
+
+  async function captureAndScanPlate() {
+    const video = document.getElementById('cameraVideo');
+    const canvas = document.getElementById('cameraCanvas');
+    const status = document.getElementById('cameraStatus');
+    const btn = document.getElementById('capturePlateBtn');
+    if (!video || !canvas || !video.videoWidth) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+
     if (btn) btn.disabled = true;
-    setBookingsSyncStatus('جاري التحديث...');
-    setBookingsError('');
+    if (status) {
+      status.className = 'admin-alert';
+      status.textContent = isAr() ? 'جاري قراءة رقم اللوحة...' : 'Reading plate text...';
+      status.classList.remove('hidden');
+    }
+
+    const Tess = await loadTesseract();
+    if (!Tess) {
+      if (status) status.textContent = isAr() ? 'قارئ OCR غير متاح بلا إنترنت — أدخل الرقم يدوياً.' : 'OCR unavailable offline — please enter manually.';
+      if (btn) btn.disabled = false;
+      return;
+    }
 
     try {
-      const snap = await getDocs(collection(db, 'bookings'));
-      bookings = sortBookingsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setBookingsSyncStatus('مباشر • متزامن', 'live');
-      renderAdminBookings();
-      showToast('تم تحديث قائمة الحجوزات بنجاح');
-      if (!bookingsUnsubscribe) subscribeToBookings();
-    } catch (err) {
-      console.warn('Firestore manual refresh error:', err);
-      setBookingsSyncStatus('تعذر التحديث', 'error');
-      setBookingsError(getFirestoreErrorMessage(err, 'تحديث'));
+      const result = await Tess.recognize(canvas, 'eng');
+      const cleaned = String(result?.data?.text || '').replace(/[^A-Za-z0-9\s-]/g, '').replace(/\s+/g, ' ').trim();
+      if (cleaned.length >= 2) {
+        document.getElementById('bookPlate').value = cleaned;
+        updateBookingSummary();
+        showToast(isAr() ? `تمت قراءة اللوحة: ${cleaned}` : `Plate detected: ${cleaned}`);
+        closeCameraScanner();
+      } else {
+        if (status) status.textContent = isAr() ? 'لم يتم التعرف على رقم واضح، حاول التقريب أكثر.' : 'No clear plate text found. Move closer and retry.';
+      }
+    } catch {
+      if (status) status.textContent = isAr() ? 'تعذرت القراءة — يمكنك الإدخال يدوياً.' : 'OCR failed. Enter manually.';
     } finally {
       if (btn) btn.disabled = false;
     }
   }
 
-  async function updateBookingStatus(bookingId, newStatus) {
-    if (!db || !currentUser || !bookingId) return;
-    const booking = bookings.find((b) => b.id === bookingId);
-    if (!booking || booking.status === newStatus) return;
+  // ---------- HTML5 Canvas Digital Signature ----------
+  function initSignaturePad(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return { clear: () => {}, getDataUrl: () => '' };
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let drawing = false;
 
-    updatingBookingIds.add(bookingId);
-    setBookingsError('');
-    renderAdminBookings();
+    const getPos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: (pt.clientX - rect.left) * (canvas.width / rect.width),
+        y: (pt.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    };
 
+    const start = (e) => {
+      drawing = true;
+      sigHasInk = true;
+      const p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      if (e.cancelable) e.preventDefault();
+    };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = getPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      if (e.cancelable) e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+
+    return {
+      clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); sigHasInk = false; },
+      getDataUrl: () => (sigHasInk ? canvas.toDataURL('image/png') : '')
+    };
+  }
+  let customerSigPad = null;
+
+  // ---------- .ics Calendar Download ----------
+  function downloadIcsFile(booking) {
+    const startMs = booking?.scheduledAt ? Date.parse(booking.scheduledAt) : Date.now() + 3600000;
+    const start = new Date(Number.isNaN(startMs) ? Date.now() + 3600000 : startMs);
+    const end = new Date(start.getTime() + 45 * 60000);
+    const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const title = `غسيل سيارة — السهم الفضي (${booking?.plateNumber || ''})`;
+    const loc = `${booking?.location || 'Dubai'} ${booking?.tower || ''} ${booking?.slot || ''}`.trim();
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Al Sahm Al Fedi//Dubai Car Wash//AR',
+      'BEGIN:VEVENT',
+      `UID:${booking?.id || Date.now()}@alsahmalfedi.ae`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:${title}`,
+      `LOCATION:${loc}`,
+      `DESCRIPTION:Al Sahm Al Fedi Car Wash — Lic ${OFFICIAL_LICENSE}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT30M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:تذكير بموعد غسيل السيارة — السهم الفضي',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `al-sahm-wash-${booking?.id || 'booking'}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast(isAr() ? 'تم تحميل موعد التقويم (.ics)!' : 'Calendar event (.ics) downloaded!');
+  }
+
+  // ---------- Free EmailJS Notification ----------
+  async function sendEmailJsNotification(booking) {
+    const { serviceId, templateId, publicKey } = state.emailJs || {};
+    if (!serviceId || !templateId || !publicKey) return;
     try {
-      await updateDoc(doc(db, 'bookings', bookingId), {
-        status: newStatus,
-        updatedAt: serverTimestamp(),
-        updatedBy: currentUser.email || currentUser.uid
+      await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: serviceId,
+          template_id: templateId,
+          user_id: publicKey,
+          template_params: {
+            to_email: SUPER_ADMIN_EMAIL,
+            order_id: booking.id || '',
+            customer_name: booking.customerName,
+            phone: booking.phone,
+            location: booking.location,
+            plate: booking.plateNumber,
+            package_name: booking.packageSummary,
+            total: `${booking.totalAmount} AED`
+          }
+        })
       });
-      booking.status = newStatus;
-      showToast(`تم تحديث حالة الحجز إلى: ${newStatus}`);
-    } catch (err) {
-      console.warn('Firestore status update error:', err);
-      setBookingsError(getFirestoreErrorMessage(err, 'تحديث حالة'));
-      showToast('تعذر تحديث حالة الحجز');
-    } finally {
-      updatingBookingIds.delete(bookingId);
-      renderAdminBookings();
-    }
+    } catch {}
   }
 
-  async function deleteBooking(bookingId) {
-    if (!db || !currentUser || !bookingId) return;
-    updatingBookingIds.add(bookingId);
-    setBookingsError('');
-    renderAdminBookings();
+  // ---------- Save & Load Customer Vehicle Profile ----------
+  function saveCustomerProfile() {
+    const profile = {
+      name: document.getElementById('bookName')?.value.trim() || '',
+      phone: document.getElementById('bookPhone')?.value.trim() || '',
+      email: document.getElementById('bookEmail')?.value.trim() || '',
+      vehicleType: document.getElementById('bookVehicleType')?.value || 'صالون',
+      plate: document.getElementById('bookPlate')?.value.trim() || '',
+      color: document.getElementById('bookColor')?.value.trim() || '',
+      location: document.getElementById('bookLocation')?.value.trim() || '',
+      tower: document.getElementById('bookTower')?.value.trim() || '',
+      slot: document.getElementById('bookSlot')?.value.trim() || ''
+    };
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {}
+    showToast(isAr() ? 'تم حفظ بيانات سيارتك للتعبئة التلقائية!' : 'Vehicle profile saved!');
+  }
 
+  function loadCustomerProfile() {
     try {
-      await deleteDoc(doc(db, 'bookings', bookingId));
-      bookings = bookings.filter((b) => b.id !== bookingId);
-      pendingDeleteBookingId = null;
-      showToast('تم حذف الحجز بنجاح');
-    } catch (err) {
-      console.warn('Firestore delete booking error:', err);
-      setBookingsError(getFirestoreErrorMessage(err, 'حذف'));
-      showToast('تعذر حذف الحجز');
-    } finally {
-      updatingBookingIds.delete(bookingId);
-      renderAdminBookings();
-    }
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (!raw) return showToast(isAr() ? 'لا توجد بيانات محفوظة بعد.' : 'No saved profile yet.');
+      const p = JSON.parse(raw);
+      const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+      setV('bookName', p.name);
+      setV('bookPhone', p.phone);
+      setV('bookEmail', p.email);
+      setV('bookPlate', p.plate);
+      setV('bookColor', p.color);
+      setV('bookLocation', p.location);
+      setV('bookTower', p.tower);
+      setV('bookSlot', p.slot);
+      if (p.vehicleType) setVehicleType(p.vehicleType);
+      updateBookingSummary();
+      showToast(isAr() ? 'تمت تعبئة بياناتك تلقائياً!' : 'Profile auto-filled!');
+    } catch {}
   }
 
-  function renderAdminBookings() {
-    const totalCount = bookings.length;
-    const newCount = bookings.filter((b) => (b.status || 'جديد') === 'جديد').length;
-    const activeCount = bookings.filter((b) => b.status === 'مؤكد' || b.status === 'قيد التنفيذ').length;
-    const doneCount = bookings.filter((b) => b.status === 'مكتمل').length;
+  // ---------- Booking Submission (Firestore + Offline Queue + Wallet + Anti-Spam) ----------
+  async function handleBookingSubmit(e) {
+    e.preventDefault();
 
-    const elTotal = document.getElementById('statBookingsTotal');
-    const elNew = document.getElementById('statBookingsNew');
-    const elActive = document.getElementById('statBookingsActive');
-    const elDone = document.getElementById('statBookingsDone');
-    const elBadge = document.getElementById('adminNewBookingsBadge');
+    // Anti-spam honeypot
+    if (document.getElementById('bookWebsiteTrap')?.value) return;
 
-    if (elTotal) elTotal.textContent = String(totalCount);
-    if (elNew) elNew.textContent = String(newCount);
-    if (elActive) elActive.textContent = String(activeCount);
-    if (elDone) elDone.textContent = String(doneCount);
-    if (elBadge) elBadge.textContent = String(newCount);
-
-    const listEl = document.getElementById('adminBookingsList');
-    if (!listEl) return;
-
-    if (bookingsLoading && bookings.length === 0) {
-      listEl.innerHTML = '<div class="offers-empty">جاري تحميل الحجوزات من Cloud Firestore...</div>';
+    // Anti-spam cooldown (15s)
+    const lastTs = Number(sessionStorage.getItem(RATE_KEY) || 0);
+    if (Date.now() - lastTs < 15000) {
+      showToast(isAr() ? 'يرجى الانتظار قليلاً قبل إرسال طلب جديد.' : 'Please wait a moment before submitting again.');
       return;
     }
 
-    const queryText = (document.getElementById('bookingsSearch')?.value || '').trim().toLowerCase();
-    const statusFilter = document.getElementById('bookingsStatusFilter')?.value || 'الكل';
+    const name = document.getElementById('bookName').value.trim();
+    const phone = document.getElementById('bookPhone').value.trim();
+    const email = (document.getElementById('bookEmail')?.value.trim() || currentUser?.email || '').toLowerCase();
+    const loc = document.getElementById('bookLocation').value.trim();
+    const plate = document.getElementById('bookPlate').value.trim();
 
-    const filtered = bookings.filter((b) => {
-      const bStatus = b.status || 'جديد';
-      const matchStatus = statusFilter === 'الكل' || bStatus === statusFilter;
-      if (!matchStatus) return false;
-      if (!queryText) return true;
-      const haystack = [
-        b.id,
-        b.customerName,
-        b.phone,
-        b.vehicleType,
-        b.packageName,
-        b.packageSummary,
-        b.location,
-        b.plateNumber,
-        b.notes,
-        bStatus
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(queryText);
+    const setErr = (id, ok) => document.getElementById(id)?.classList.toggle('visible', !ok);
+    const ok1 = name.length >= 2;
+    const ok2 = phone.replace(/[^\d]/g, '').length >= 8;
+    const ok3 = loc.length >= 2;
+    const ok4 = plate.length >= 2;
+    setErr('errName', ok1);
+    setErr('errPhone', ok2);
+    setErr('errLocation', ok3);
+    setErr('errPlate', ok4);
+    if (!ok1 || !ok2 || !ok3 || !ok4) {
+      showToast(isAr() ? 'يرجى إكمال الحقول المطلوبة.' : 'Please complete required fields.');
+      return;
+    }
+
+    const pricing = calculateOrderPricing();
+    const payMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'كاش';
+    const schedMode = document.getElementById('bookScheduleMode')?.value || 'فوري';
+    const schedDate = schedMode === 'مسبق' ? document.getElementById('bookScheduleDate')?.value : '';
+    const weeklyInfo = schedMode === 'أسبوعي'
+      ? `${document.getElementById('bookWeeklyDay')?.value} ${document.getElementById('bookWeeklyTime')?.value}`
+      : '';
+    const gpsCoords = document.getElementById('bookGpsCoords')?.value || '';
+
+    const payload = {
+      customerName: name,
+      customerEmail: email,
+      customerUid: currentUser?.uid || '',
+      phone,
+      vehicleType: document.getElementById('bookVehicleType')?.value || 'صالون',
+      vehicleColor: document.getElementById('bookColor')?.value.trim() || '',
+      carCount: pricing.carCount,
+      plateNumber: plate,
+      packageId: pricing.pkgId,
+      packageName: pricing.pkgName,
+      packageSummary: `${pricing.pkgName} (${pricing.finalTotal} AED)`,
+      addons: pricing.selectedAddons.map((a) => ({ id: a.id, title: a.titleAr, price: a.price })),
+      basePrice: pricing.basePrice,
+      addonsTotal: pricing.addonsTotal,
+      fleetDiscount: pricing.fleetDiscount,
+      fleetPercent: pricing.fleetPercent,
+      couponCode: pricing.couponCode,
+      couponDiscount: pricing.couponDiscount,
+      vatAmount: pricing.vatIncluded,
+      totalAmount: pricing.finalTotal,
+      paymentMethod: payMethod,
+      mbankRef: document.getElementById('bookMbankRef')?.value.trim() || '',
+      mbankVerified: false,
+      scheduleMode: schedMode,
+      scheduledAt: schedDate || new Date().toISOString(),
+      weeklyRule: weeklyInfo,
+      location: loc,
+      tower: document.getElementById('bookTower')?.value.trim() || '',
+      slot: document.getElementById('bookSlot')?.value.trim() || '',
+      gpsCoords,
+      googleMapsUrl: gpsCoords ? `https://maps.google.com/?q=${gpsCoords}` : `https://maps.google.com/?q=${encodeURIComponent(loc + ' Dubai')}`,
+      notes: document.getElementById('bookNotes')?.value.trim() || '',
+      beforePhoto: beforePhotoDataUrl || '',
+      afterPhoto: '',
+      signatureDataUrl: customerSigPad ? customerSigPad.getDataUrl() : '',
+      assignedWorkerEmail: '',
+      assignedWorkerName: '',
+      rating: 0,
+      reviewText: '',
+      status: 'جديد',
+      bookingTime: new Date().toISOString(),
+      source: 'website-pwa-v3'
+    };
+
+    const submitBtn = document.getElementById('submitWaBtn');
+    if (submitBtn) submitBtn.disabled = true;
+    sessionStorage.setItem(RATE_KEY, String(Date.now()));
+
+    let savedId = '';
+    try {
+      if (!navigator.onLine || !db) {
+        saveOfflineDraft(payload);
+        savedId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
+      } else {
+        // Deduct from wallet if selected
+        if (payMethod === 'رصيد الباقة' && currentUser?.email) {
+          const wRef = doc(db, 'wallets', currentUser.email.toLowerCase());
+          const wSnap = await getDoc(wRef);
+          const credits = Number(wSnap.exists() ? wSnap.data().credits || 0 : 0);
+          if (credits < pricing.carCount) {
+            showToast(isAr() ? 'رصيد محفظتك غير كافٍ — اختر كاش أو Mbank.' : 'Insufficient wallet credits.');
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+          }
+          await updateDoc(wRef, { credits: credits - pricing.carCount, updatedAt: serverTimestamp() });
+        }
+
+        const docRef = await addDoc(collection(db, 'bookings'), { ...payload, createdAt: serverTimestamp() });
+        savedId = docRef.id;
+        sendEmailJsNotification({ ...payload, id: savedId });
+      }
+
+      lastSavedBooking = { ...payload, id: savedId };
+      saveCustomerProfile();
+
+      const trackUrl = `${location.origin}${location.pathname}?track=${savedId}`;
+      const waMsg = composeBookingMessage(savedId);
+      const waUrl = buildWaUrl(waMsg);
+
+      const fb = document.getElementById('bookingFeedback');
+      if (fb) {
+        fb.innerHTML = `
+          <strong>${isAr() ? 'تم تسجيل طلبك بنجاح!' : 'Booking confirmed!'}</strong><br/>
+          ${isAr() ? 'رقم الطلب:' : 'Order ID:'} <code class="inline-code">${escapeHtml(savedId)}</code><br/>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <a class="btn btn-wa btn-sm" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب الآن' : 'Open WhatsApp'}</a>
+            <button type="button" class="btn btn-gold btn-sm" id="fbInvoiceBtn">${isAr() ? 'الفاتورة الضريبية' : 'Tax Invoice'}</button>
+            <button type="button" class="btn btn-silver-outline btn-sm" id="fbIcsBtn">${isAr() ? 'إضافة للتقويم' : 'Add .ics'}</button>
+            <a class="btn btn-ghost btn-sm" href="${escapeHtml(trackUrl)}">${isAr() ? 'رابط التتبع الحي' : 'Live Tracking'}</a>
+          </div>`;
+        fb.classList.add('visible');
+        document.getElementById('fbInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(lastSavedBooking));
+        document.getElementById('fbIcsBtn')?.addEventListener('click', () => downloadIcsFile(lastSavedBooking));
+      }
+
+      showToast(isAr() ? 'تم حفظ الطلب بنجاح!' : 'Booking saved successfully!');
+      if (navigator.onLine) {
+        const w = window.open(waUrl, '_blank', 'noopener,noreferrer');
+        if (!w) showToast(isAr() ? 'اضغط زر واتساب أسفل النموذج لإرسال الرسالة' : 'Tap the WhatsApp button below to send.');
+      }
+    } catch (err) {
+      console.warn('Save booking fallback to offline:', err);
+      saveOfflineDraft(payload);
+      showToast(isAr() ? 'تم الحفظ محلياً للمزامنة فور عودة الاتصال.' : 'Saved offline for auto-sync.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  // ---------- Printable Simplified Tax Invoice Modal ----------
+  async function openInvoiceModal(b) {
+    if (!b) return;
+    const modal = document.getElementById('invoiceModal');
+    const content = document.getElementById('invoiceContent');
+    if (!modal || !content) return;
+
+    const ref = String(b.id || 'TEMP').slice(0, 10).toUpperCase();
+    const total = Number(b.totalAmount || b.basePrice || 60);
+    const vat = Number(b.vatAmount ?? Math.round(((total * 5) / 105) * 100) / 100);
+    const net = Math.round((total - vat) * 100) / 100;
+    const trackUrl = `${location.origin}${location.pathname}?track=${b.id || ''}`;
+    const sigSrc = safeUrl(b.signatureDataUrl);
+
+    content.innerHTML = `
+      <div class="invoice-sheet">
+        <div class="invoice-head">
+          <div class="invoice-brand">
+            <img src="assets/logo.png" alt="Logo" />
+            <div>
+              <h2 style="margin:0;font-size:1.18rem;">السهم الفضي لغسيل السيارات في المواقف</h2>
+              <div style="font-size:0.78rem;color:#4b5563;">AL SAHM AL FEDI PARKING CAR WASHING · DUBAI</div>
+              <div style="font-size:0.8rem;font-weight:700;color:#92400e;">${isAr() ? 'رخصة تجارية رقم' : 'Commercial License'}: ${OFFICIAL_LICENSE}</div>
+            </div>
+          </div>
+          <div style="text-align:left;">
+            <strong style="font-size:1rem;">${isAr() ? 'فاتورة ضريبية مبسطة' : 'Simplified Tax Invoice'}</strong><br/>
+            <span style="font-size:0.8rem;">#${escapeHtml(ref)}</span><br/>
+            <span style="font-size:0.78rem;color:#6b7280;">${escapeHtml(new Date(b.bookingTime || Date.now()).toLocaleString(isAr() ? 'ar-AE' : 'en-AE', { timeZone: 'Asia/Dubai' }))}</span>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.84rem;margin-bottom:12px;">
+          <div><strong>${isAr() ? 'العميل:' : 'Customer:'}</strong> ${escapeHtml(b.customerName || '—')}</div>
+          <div><strong>${isAr() ? 'الهاتف:' : 'Phone:'}</strong> <span dir="ltr">${escapeHtml(b.phone || '—')}</span></div>
+          <div><strong>${isAr() ? 'السيارة واللوحة:' : 'Vehicle / Plate:'}</strong> ${escapeHtml(b.vehicleType || '')} · ${escapeHtml(b.plateNumber || '—')}</div>
+          <div><strong>${isAr() ? 'طريقة الدفع:' : 'Payment:'}</strong> ${escapeHtml(b.paymentMethod || 'كاش')} ${b.mbankRef ? `(${escapeHtml(b.mbankRef)})` : ''}</div>
+          <div style="grid-column:1/-1;"><strong>${isAr() ? 'الموقع:' : 'Location:'}</strong> ${escapeHtml(b.location || '—')} ${escapeHtml(b.tower || '')} ${escapeHtml(b.slot || '')}</div>
+        </div>
+
+        <table class="invoice-table">
+          <thead>
+            <tr><th>${isAr() ? 'البند' : 'Description'}</th><th>${isAr() ? 'المبلغ (AED)' : 'Amount (AED)'}</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>${escapeHtml(b.packageName || 'Car Wash')} × ${escapeHtml(b.carCount || 1)}</td><td class="num">${escapeHtml((Number(b.basePrice || total)) * Number(b.carCount || 1))}</td></tr>
+            ${(b.addons || []).map((a) => `<tr><td>+ ${escapeHtml(a.title)}</td><td class="num">${escapeHtml(a.price * Number(b.carCount || 1))}</td></tr>`).join('')}
+            ${b.fleetDiscount ? `<tr><td>${isAr() ? 'خصم الأسطول' : 'Fleet Discount'} (${b.fleetPercent}%)</td><td class="num">-${b.fleetDiscount}</td></tr>` : ''}
+            ${b.couponDiscount ? `<tr><td>${isAr() ? 'كوبون' : 'Coupon'} (${escapeHtml(b.couponCode)})</td><td class="num">-${b.couponDiscount}</td></tr>` : ''}
+            <tr><td>${isAr() ? 'الصافي قبل الضريبة' : 'Subtotal (Excl. VAT)'}</td><td class="num">${net}</td></tr>
+            <tr><td>${isAr() ? 'ضريبة القيمة المضافة 5%' : 'VAT 5%'}</td><td class="num">${vat}</td></tr>
+            <tr style="font-weight:900;background:#fef3c7;"><td>${isAr() ? 'الإجمالي النهائي' : 'Grand Total'}</td><td class="num">${total} AED</td></tr>
+          </tbody>
+        </table>
+
+        <div class="invoice-foot-grid">
+          <div>
+            <div style="font-size:0.78rem;color:#6b7280;margin-bottom:6px;">${isAr() ? 'التوقيع الرقمي للعميل:' : 'Customer Digital Signature:'}</div>
+            ${sigSrc ? `<img class="invoice-sig-img" src="${sigSrc}" alt="Signature" />` : `<div style="font-size:0.78rem;color:#9ca3af;">—</div>`}
+          </div>
+          <div style="text-align:center;">
+            <div class="invoice-qr" id="invoiceQrBox"></div>
+            <div style="font-size:0.72rem;color:#6b7280;margin-top:4px;">${isAr() ? 'امسح للتتبع الحي' : 'Scan to track live'}</div>
+          </div>
+        </div>
+      </div>`;
+    modal.classList.remove('hidden');
+    await renderQrSvg(document.getElementById('invoiceQrBox'), trackUrl, 96);
+  }
+
+  // ---------- 5-Stage Live Tracking (?track=ID) + Star Rating ----------
+  async function lookupOrderForTracking(rawId) {
+    const cleanId = String(rawId || '').trim();
+    if (!cleanId) return;
+    const wrap = document.getElementById('trackResultWrap');
+    const empty = document.getElementById('trackEmptyMsg');
+    if (!wrap) return;
+    empty?.classList.add('hidden');
+    wrap.classList.remove('hidden');
+    wrap.innerHTML = `<div class="track-empty">${isAr() ? 'جاري البحث عن الطلب...' : 'Searching order...'}</div>`;
+
+    let found = bookings.find((b) => b.id === cleanId || b.id.toUpperCase().startsWith(cleanId.toUpperCase()));
+    if (!found && db) {
+      try {
+        const snap = await getDoc(doc(db, 'bookings', cleanId));
+        if (snap.exists()) found = { id: snap.id, ...snap.data() };
+      } catch {}
+    }
+    if (!found && lastSavedBooking && (lastSavedBooking.id === cleanId || lastSavedBooking.id.startsWith(cleanId))) {
+      found = lastSavedBooking;
+    }
+
+    if (!found) {
+      wrap.innerHTML = `<div class="track-empty">${isAr() ? 'لم يتم العثور على طلب بهذا الرقم.' : 'No order found with this ID.'}</div>`;
+      return;
+    }
+
+    const stageIdx = Math.max(0, STAGES.indexOf(found.status || 'جديد'));
+    const beforeSrc = safeUrl(found.beforePhoto);
+    const afterSrc = safeUrl(found.afterPhoto);
+    const curRating = Number(found.rating || 0);
+
+    wrap.innerHTML = `
+      <div class="dash-offer-item">
+        <div class="dash-offer-top">
+          <div>
+            <div class="dash-offer-title">${escapeHtml(found.customerName || '—')} · ${escapeHtml(found.plateNumber || '')}</div>
+            <div class="dash-offer-meta">#${escapeHtml(found.id.slice(0, 10).toUpperCase())} · ${escapeHtml(found.location || '')}</div>
+          </div>
+          <span class="status-pill status-active">${escapeHtml(isAr() ? (found.status || 'جديد') : (STAGE_LABELS_EN[found.status] || found.status))}</span>
+        </div>
+
+        <div class="track-stages">
+          ${STAGES.map((st, idx) => `<div class="track-stage ${idx < stageIdx ? 'done' : idx === stageIdx ? 'current' : ''}">${idx + 1}. ${escapeHtml(isAr() ? st : STAGE_LABELS_EN[st])}</div>`).join('')}
+        </div>
+
+        <div class="dash-offer-meta">
+          <span>${isAr() ? 'الباقة:' : 'Package:'} ${escapeHtml(found.packageName || '')}</span>
+          <span>${isAr() ? 'الإجمالي:' : 'Total:'} <strong class="num">${escapeHtml(found.totalAmount || 0)} AED</strong></span>
+          ${found.assignedWorkerName ? `<span>${isAr() ? 'الفني:' : 'Worker:'} ${escapeHtml(found.assignedWorkerName)}</span>` : ''}
+        </div>
+
+        ${(beforeSrc || afterSrc) ? `
+          <div class="track-photos-grid">
+            ${beforeSrc ? `<div class="track-photo-box"><div class="stat-label">${isAr() ? 'قبل الغسيل' : 'Before'}</div><img src="${beforeSrc}" alt="Before" /></div>` : ''}
+            ${afterSrc ? `<div class="track-photo-box"><div class="stat-label">${isAr() ? 'بعد الغسيل' : 'After'}</div><img src="${afterSrc}" alt="After" /></div>` : ''}
+          </div>` : ''}
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-gold btn-sm" id="trackOpenInvoiceBtn">${isAr() ? 'عرض وطباعة الفاتورة الضريبية' : 'View Tax Invoice'}</button>
+          ${found.googleMapsUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(safeUrl(found.googleMapsUrl))}" target="_blank" rel="noopener noreferrer">${isAr() ? 'موقع الموقف على الخريطة' : 'Google Maps'}</a>` : ''}
+        </div>
+
+        ${found.status === 'مكتمل' ? `
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+            <div style="font-size:0.86rem;font-weight:800;">${isAr() ? 'قيّم تجربتك مع السهم الفضي:' : 'Rate your wash experience:'}</div>
+            <div class="star-rating" id="trackStarWrap">
+              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn ${n <= curRating ? 'active' : ''}" data-star="${n}">★</button>`).join('')}
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="input" type="text" id="trackReviewInput" value="${escapeHtml(found.reviewText || '')}" placeholder="${isAr() ? 'ملاحظاتك (اختياري)...' : 'Optional comment...'}" style="flex:1;min-width:180px;" />
+              <button type="button" class="btn btn-silver-outline btn-sm" id="submitRatingBtn">${isAr() ? 'إرسال التقييم' : 'Submit Rating'}</button>
+            </div>
+          </div>` : ''}
+      </div>`;
+
+    document.getElementById('trackOpenInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(found));
+
+    let chosenStar = curRating || 5;
+    wrap.querySelectorAll('[data-star]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chosenStar = Number(btn.getAttribute('data-star'));
+        wrap.querySelectorAll('[data-star]').forEach((b) => b.classList.toggle('active', Number(b.getAttribute('data-star')) <= chosenStar));
+      });
+    });
+    document.getElementById('submitRatingBtn')?.addEventListener('click', async () => {
+      const reviewText = document.getElementById('trackReviewInput')?.value.trim() || '';
+      if (db && found.id && !found.id.startsWith('OFFLINE')) {
+        try {
+          await updateDoc(doc(db, 'bookings', found.id), { rating: chosenStar, reviewText });
+          showToast(isAr() ? 'شكراً لتقييمك!' : 'Thank you for rating!');
+        } catch {
+          showToast(isAr() ? 'تعذر حفظ التقييم حالياً' : 'Could not save rating');
+        }
+      }
+    });
+  }
+
+  // ---------- Customer Account View ----------
+  async function renderCustomerAccount() {
+    const prompt = document.getElementById('accountLoginPrompt');
+    const content = document.getElementById('accountContent');
+    if (!currentUser) {
+      prompt?.classList.remove('hidden');
+      content?.classList.add('hidden');
+      return;
+    }
+    prompt?.classList.add('hidden');
+    content?.classList.remove('hidden');
+
+    const myEmail = (currentUser.email || '').toLowerCase();
+    const myRefCode = `REF-${myEmail.split('@')[0].replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase() || 'VIP'}`;
+    document.getElementById('accReferralCode').textContent = myRefCode;
+
+    let walletCredits = 0;
+    let walletPlan = isAr() ? 'لا يوجد اشتراك نشط' : 'No active plan';
+    if (db && myEmail) {
+      try {
+        const wSnap = await getDoc(doc(db, 'wallets', myEmail));
+        if (wSnap.exists()) {
+          const w = wSnap.data();
+          walletCredits = Number(w.credits || 0);
+          walletPlan = `${w.plan || ''} ${w.expiry ? `· ${w.expiry}` : ''}`;
+        }
+      } catch {}
+    }
+    document.getElementById('accWalletBalance').textContent = String(walletCredits);
+    document.getElementById('accWalletPlan').textContent = walletPlan;
+
+    const myOrders = bookings.filter((b) => (b.customerEmail || '').toLowerCase() === myEmail || b.customerUid === currentUser.uid);
+    document.getElementById('accTotalOrders').textContent = String(myOrders.length);
+    const completedOrders = myOrders.filter((b) => b.status === 'مكتمل');
+    const loyaltyTarget = Math.max(2, Math.min(20, Number(state.loyaltyTarget) || 5));
+    const stamps = completedOrders.length % loyaltyTarget;
+    document.getElementById('accLoyaltyCount').textContent = `${stamps} / ${loyaltyTarget}`;
+    document.getElementById('accLoyaltyStamps').innerHTML = Array.from({ length: loyaltyTarget }, (_, i) => i + 1)
+      .map((n) => `<span class="stamp ${n <= stamps ? 'filled' : ''}">${n <= stamps ? '✓' : n}</span>`)
+      .join('');
+
+    // Smart Vehicle Care Reminder
+    const remCard = document.getElementById('accCareReminderCard');
+    const remTitle = document.getElementById('accCareReminderTitle');
+    const remDesc = document.getElementById('accCareReminderDesc');
+    if (remCard && remTitle && remDesc) {
+      if (completedOrders.length) {
+        const lastMs = Math.max(...completedOrders.map((b) => Date.parse(b.bookingTime || '') || 0));
+        const daysAgo = lastMs ? Math.max(0, Math.floor((Date.now() - lastMs) / 86400000)) : 0;
+        remCard.classList.remove('hidden');
+        if (daysAgo >= 21) {
+          remTitle.textContent = isAr() ? 'حان موعد التلميع وحماية السيراميك!' : 'Time for Wax / Ceramic Protection!';
+          remDesc.textContent = isAr()
+            ? `مرّ ${daysAgo} يوماً منذ آخر غسلة مكتملة — نوصي بباقة حماية السيراميك سبراي ضد شمس دبي.`
+            : `${daysAgo} days since your last wash — we recommend UV Ceramic Spray Protection.`;
+        } else if (daysAgo >= 7) {
+          remTitle.textContent = isAr() ? 'تذكير الغسيل الدوري الأسبوعي' : 'Weekly Care Reminder';
+          remDesc.textContent = isAr()
+            ? `مرّ ${daysAgo} يوماً منذ آخر غسلة — احجز غسيلك الدوري للحفاظ على لمعان الطلاء.`
+            : `${daysAgo} days since your last wash — keep your paint spotless with a routine wash.`;
+        } else {
+          remTitle.textContent = isAr() ? 'سيارتك في أفضل حالة ✨' : 'Your vehicle looks great ✨';
+          remDesc.textContent = isAr()
+            ? `آخر غسلة مكتملة قبل ${daysAgo} يوم(أيام). يُنصح بالعناية الدورية كل 7–10 أيام.`
+            : `Last completed wash was ${daysAgo} day(s) ago. Recommended every 7–10 days.`;
+        }
+      } else {
+        remCard.classList.add('hidden');
+      }
+    }
+
+    const list = document.getElementById('accOrdersList');
+    if (!myOrders.length) {
+      list.innerHTML = `<div class="offers-empty">${isAr() ? 'لا توجد طلبات مسجلة لحسابك بعد.' : 'No orders linked to your account yet.'}</div>`;
+      return;
+    }
+    list.innerHTML = myOrders
+      .map(
+        (b) => `
+        <div class="dash-offer-item">
+          <div class="dash-offer-top">
+            <div>
+              <div class="dash-offer-title">${escapeHtml(b.packageName || '')} — ${escapeHtml(b.plateNumber || '')}</div>
+              <div class="dash-offer-meta">#${escapeHtml(b.id.slice(0, 8).toUpperCase())} · ${escapeHtml(b.location || '')} · <strong class="num">${escapeHtml(b.totalAmount || 0)} AED</strong></div>
+            </div>
+            <span class="status-pill status-active">${escapeHtml(b.status || 'جديد')}</span>
+          </div>
+          <div class="dash-offer-actions">
+            <button type="button" class="btn btn-gold btn-sm" data-acc-track="${escapeHtml(b.id)}">${isAr() ? 'تتبع حي' : 'Track'}</button>
+            <button type="button" class="btn btn-silver-outline btn-sm" data-acc-inv="${escapeHtml(b.id)}">${isAr() ? 'الفاتورة' : 'Invoice'}</button>
+          </div>
+        </div>`
+      )
+      .join('');
+
+    list.querySelectorAll('[data-acc-track]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        switchView('main', 'track');
+        document.getElementById('trackIdInput').value = btn.getAttribute('data-acc-track');
+        lookupOrderForTracking(btn.getAttribute('data-acc-track'));
+      })
+    );
+    list.querySelectorAll('[data-acc-inv]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const b = bookings.find((x) => x.id === btn.getAttribute('data-acc-inv'));
+        if (b) openInvoiceModal(b);
+      })
+    );
+  }
+
+  // ---------- Field Worker Dashboard (Strictly Today's Assigned Tasks, NO Revenue/Profit) ----------
+  function renderWorkerDashboard() {
+    const denied = document.getElementById('workerDeniedMsg');
+    const body = document.getElementById('workerDashboardBody');
+    const idText = document.getElementById('workerIdentityText');
+    if (idText) idText.textContent = currentUser?.email || '—';
+
+    if (!currentUser || (userRole !== 'worker' && userRole !== 'super_admin')) {
+      body?.classList.add('hidden');
+      if (denied) {
+        denied.textContent = isAr() ? 'يرجى تسجيل الدخول بحساب عامل ميداني مسجل أو حساب المشرف الأعلى.' : 'Please sign in as an assigned field worker or Super Admin.';
+        denied.classList.remove('hidden');
+      }
+      return;
+    }
+    denied?.classList.add('hidden');
+    body?.classList.remove('hidden');
+
+    const myEmail = (currentUser.email || '').toLowerCase();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const mine = bookings.filter((b) => {
+      const assignedMatch = userRole === 'super_admin' || (b.assignedWorkerEmail || '').toLowerCase() === myEmail;
+      const dateStr = String(b.scheduledAt || b.bookingTime || '').slice(0, 10);
+      return assignedMatch && (!dateStr || dateStr === todayStr || b.status !== 'مكتمل');
     });
 
-    if (bookings.length === 0) {
-      listEl.innerHTML = '<div class="offers-empty">لا توجد حجوزات مسجلة في قاعدة البيانات حالياً.</div>';
+    const activeCount = mine.filter((b) => b.status === 'في الطريق' || b.status === 'قيد التنفيذ').length;
+    const doneToday = mine.filter((b) => b.status === 'مكتمل').length;
+    const ratings = mine.map((b) => Number(b.rating || 0)).filter((r) => r > 0);
+    const avgRating = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
+
+    document.getElementById('workerStatToday').textContent = String(mine.length);
+    document.getElementById('workerStatActive').textContent = String(activeCount);
+    document.getElementById('workerStatDone').textContent = String(doneToday);
+    document.getElementById('workerStatRating').textContent = avgRating;
+
+    const list = document.getElementById('workerTasksList');
+    if (!mine.length) {
+      list.innerHTML = `<div class="offers-empty">${isAr() ? 'لا توجد مهام مسندة لك اليوم حالياً.' : 'No tasks assigned for today.'}</div>`;
       return;
     }
 
-    if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="offers-empty">لا توجد حجوزات مطابقة للبحث أو الفلتر المحدد.</div>';
-      return;
-    }
-
-    listEl.innerHTML = filtered
-      .map((b) => {
-        const status = b.status || 'جديد';
-        const statusClass = getBookingStatusClass(status);
-        const refId = String(b.id || '').slice(0, 8).toUpperCase();
-        const isConfirming = pendingDeleteBookingId === b.id;
-        const isBusy = updatingBookingIds.has(b.id);
-        const waDigits = normalizeCustomerWhatsapp(b.phone);
-        const waReplyText = `مرحباً ${b.customerName || ''}، بخصوص حجز غسيل السيارة من شركة السهم الفضي (مرجع: ${refId})، حالة طلبك الحالية هي: ${status}.`;
-        const waHref = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waReplyText)}` : '';
-        const telHref = waDigits ? `tel:+${waDigits}` : '';
-        const packageLabel = b.packageSummary || b.packageName || 'غير محدد';
-        const statusOptions = BOOKING_STATUSES.includes(status)
-          ? BOOKING_STATUSES
-          : [status, ...BOOKING_STATUSES];
-
-        return `
-        <article class="booking-admin-card ${isBusy ? 'is-busy' : ''}">
+    list.innerHTML = mine
+      .map(
+        (b) => `
+        <article class="booking-admin-card">
           <div class="booking-admin-head">
-            <div class="booking-admin-title-group">
-              <div class="booking-admin-name">${escapeHtml(b.customerName || 'عميل بدون اسم')}</div>
-              <div class="booking-admin-sub">
-                <span class="booking-ref-badge num">#${escapeHtml(refId)}</span>
-                <span>•</span>
-                <span>${escapeHtml(formatBookingDate(b))}</span>
-              </div>
+            <div>
+              <div class="booking-admin-name">${escapeHtml(b.plateNumber || '—')} · ${escapeHtml(b.vehicleType || '')} ${escapeHtml(b.vehicleColor || '')}</div>
+              <div class="booking-admin-sub">${escapeHtml(b.location || '')} ${escapeHtml(b.tower || '')} ${escapeHtml(b.slot ? `| ${b.slot}` : '')}</div>
             </div>
-            <span class="status-pill ${statusClass}">${escapeHtml(status)}</span>
+            <span class="status-pill status-active">${escapeHtml(b.status || 'جديد')}</span>
           </div>
 
-          <div class="booking-admin-grid">
-            <div class="booking-meta-cell">
-              <span class="booking-meta-label">رقم الهاتف</span>
-              ${
-                telHref
-                  ? `<a href="${escapeHtml(telHref)}" class="booking-meta-val num booking-meta-link">${escapeHtml(b.phone || '—')}</a>`
-                  : `<span class="booking-meta-val num">${escapeHtml(b.phone || '—')}</span>`
-              }
-            </div>
-            <div class="booking-meta-cell">
-              <span class="booking-meta-label">السيارة ورقم اللوحة</span>
-              <span class="booking-meta-val">
-                ${escapeHtml(b.vehicleType || '—')}
-                <span class="booking-plate-chip ltr">${escapeHtml(b.plateNumber || '—')}</span>
-              </span>
-            </div>
-            <div class="booking-meta-cell">
-              <span class="booking-meta-label">الباقة / العرض</span>
-              <span class="booking-meta-val" style="color: var(--gold-bright);">${escapeHtml(packageLabel)}</span>
-            </div>
-            <div class="booking-meta-cell">
-              <span class="booking-meta-label">الموقع في دبي</span>
-              <span class="booking-meta-val">${escapeHtml(b.location || '—')}</span>
-            </div>
-            ${
-              b.notes
-                ? `
-                  <div class="booking-meta-cell booking-meta-full">
-                    <span class="booking-meta-label">رقم الموقف / ملاحظات العميل</span>
-                    <span class="booking-meta-val">${escapeHtml(b.notes)}</span>
-                  </div>
-                `
-                : ''
-            }
+          <div class="worker-stage-btns">
+            ${STAGES.map((st) => `<button type="button" class="worker-stage-btn ${b.status === st ? 'active' : ''}" data-wrk-stage="${escapeHtml(st)}" data-wrk-id="${escapeHtml(b.id)}">${escapeHtml(isAr() ? st : STAGE_LABELS_EN[st])}</button>`).join('')}
           </div>
 
           <div class="booking-admin-actions">
-            <label class="booking-status-control">
-              <span>تعديل الحالة:</span>
-              <select class="select booking-status-select" data-booking-status="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>
-                ${statusOptions
-                  .map(
-                    (opt) =>
-                      `<option value="${escapeHtml(opt)}" ${opt === status ? 'selected' : ''}>${escapeHtml(opt)}</option>`
-                  )
-                  .join('')}
-              </select>
-            </label>
-
             <div class="booking-action-btns">
-              ${
-                waHref
-                  ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">
-                      <svg><use href="#waIcon"></use></svg>
-                      <span>واتساب</span>
-                    </a>`
-                  : ''
-              }
-              ${
-                isConfirming
-                  ? `
-                    <button type="button" class="btn btn-danger-ghost btn-sm" data-booking-confirm-del="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>تأكيد الحذف</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-booking-cancel-del ${isBusy ? 'disabled' : ''}>إلغاء</button>
-                  `
-                  : `<button type="button" class="btn btn-danger-ghost btn-sm" data-booking-del="${escapeHtml(b.id)}" ${isBusy ? 'disabled' : ''}>حذف</button>`
-              }
+              <a class="btn btn-gold btn-sm" href="${escapeHtml(safeUrl(b.googleMapsUrl) || `https://maps.google.com/?q=${encodeURIComponent(b.location || 'Dubai')}`)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'خرائط جوجل' : 'Google Maps'}</a>
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                <span>${isAr() ? 'رفع صورة قبل' : 'Before Photo'}</span>
+                <input type="file" accept="image/*" capture="environment" class="file-input-hidden" data-wrk-photo="beforePhoto" data-wrk-id="${escapeHtml(b.id)}" />
+              </label>
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                <span>${isAr() ? 'رفع صورة بعد' : 'After Photo'}</span>
+                <input type="file" accept="image/*" capture="environment" class="file-input-hidden" data-wrk-photo="afterPhoto" data-wrk-id="${escapeHtml(b.id)}" />
+              </label>
+              ${normalizeCustomerWa(b.phone) ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${normalizeCustomerWa(b.phone)}" target="_blank" rel="noopener noreferrer">واتساب</a>` : ''}
             </div>
           </div>
-        </article>
-      `;
+        </article>`
+      )
+      .join('');
+
+    list.querySelectorAll('[data-wrk-stage]').forEach((btn) =>
+      btn.addEventListener('click', () => updateBookingField(btn.getAttribute('data-wrk-id'), { status: btn.getAttribute('data-wrk-stage') }))
+    );
+    list.querySelectorAll('[data-wrk-photo]').forEach((inp) =>
+      inp.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const field = inp.getAttribute('data-wrk-photo');
+        const id = inp.getAttribute('data-wrk-id');
+        try {
+          const dataUrl = await compressImageFile(file, 640, 0.62);
+          await updateBookingField(id, { [field]: dataUrl });
+          showToast(isAr() ? 'تم حفظ صورة التوثيق بنجاح!' : 'Photo uploaded!');
+        } catch {
+          showToast(isAr() ? 'تعذر ضغط الصورة.' : 'Photo error.');
+        }
+      })
+    );
+  }
+
+  async function updateBookingField(id, data) {
+    if (!db || !id) return;
+    try {
+      await updateDoc(doc(db, 'bookings', id), { ...data, updatedAt: serverTimestamp(), updatedBy: currentUser?.email || '' });
+      showToast(isAr() ? 'تم التحديث بنجاح' : 'Updated');
+    } catch {
+      showToast(isAr() ? 'تعذر التحديث — تحقق من الصلاحيات.' : 'Update failed.');
+    }
+  }
+
+  // ---------- Admin Dashboard (Super Admin & Granular Sub-Admins) ----------
+  const ALL_ADMIN_TABS = ['bookings', 'offers', 'subs', 'workers', 'accounting', 'bi'];
+
+  function applyAdminTabPermissions() {
+    const allowedTabs = ALL_ADMIN_TABS.filter((k) => {
+      if (k === 'offers') return hasAdminPerm('offers') || hasAdminPerm('settings');
+      return hasAdminPerm(k);
+    });
+    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
+      const k = btn.getAttribute('data-admin-tab-btn');
+      btn.classList.toggle('hidden', !allowedTabs.includes(k));
+    });
+    document.getElementById('subAdminsPanel')?.classList.toggle('hidden', userRole !== 'super_admin');
+    document.getElementById('quickSettingsForm')?.classList.toggle('hidden', !hasAdminPerm('settings'));
+    document.getElementById('dashOfferFormCard')?.classList.toggle('hidden', !hasAdminPerm('offers'));
+    return allowedTabs;
+  }
+
+  function setAdminTab(tab) {
+    const allowedTabs = applyAdminTabPermissions();
+    const safeTab = allowedTabs.includes(tab) ? tab : (allowedTabs[0] || '');
+    activeAdminTab = safeTab;
+    document.querySelectorAll('[data-admin-tab-btn]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-admin-tab-btn') === safeTab));
+    ALL_ADMIN_TABS.forEach((k) => {
+      document.getElementById(`adminTab${k.charAt(0).toUpperCase() + k.slice(1)}`)?.classList.toggle('hidden', k !== safeTab);
+    });
+    renderAdminActiveTab();
+  }
+
+  function renderAdminActiveTab() {
+    if (!activeAdminTab) return;
+    if (activeAdminTab === 'bookings') renderAdminBookings();
+    else if (activeAdminTab === 'offers') renderAdminOffersAndSettings();
+    else if (activeAdminTab === 'subs') renderAdminSubsAndCoupons();
+    else if (activeAdminTab === 'workers') renderAdminWorkers();
+    else if (activeAdminTab === 'accounting') renderAdminAccounting();
+    else if (activeAdminTab === 'bi') renderAdminBi();
+  }
+
+  function buildWorkerDispatchWa(b, worker) {
+    const mapUrl = safeUrl(b.googleMapsUrl) || `https://maps.google.com/?q=${encodeURIComponent(b.location || 'Dubai')}`;
+    const msg = [
+      `🚗 مهمة غسيل جديدة — السهم الفضي`,
+      `رقم الطلب: #${(b.id || '').slice(0, 8).toUpperCase()}`,
+      `العميل: ${b.customerName || '—'} (${b.phone || '—'})`,
+      `السيارة: ${b.vehicleType || ''} ${b.vehicleColor || ''}`,
+      `اللوحة: ${b.plateNumber || '—'}`,
+      `الباقة: ${b.packageName || '—'}`,
+      `المنطقة: ${b.location || '—'}`,
+      b.tower ? `البرج: ${b.tower}` : '',
+      b.slot ? `الموقف: ${b.slot}` : '',
+      `الموقع على الخريطة: ${mapUrl}`,
+      b.notes ? `ملاحظات: ${b.notes}` : ''
+    ].filter(Boolean).join('\n');
+    const phone = normalizeCustomerWa(worker?.phone || '');
+    return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : buildWaUrl(msg);
+  }
+
+  function renderAdminBookings() {
+    const newC = bookings.filter((b) => (b.status || 'جديد') === 'جديد').length;
+    const actC = bookings.filter((b) => b.status === 'في الطريق' || b.status === 'قيد التنفيذ').length;
+    const doneC = bookings.filter((b) => b.status === 'مكتمل').length;
+    document.getElementById('statBookingsTotal').textContent = String(bookings.length);
+    document.getElementById('statBookingsNew').textContent = String(newC);
+    document.getElementById('statBookingsActive').textContent = String(actC);
+    document.getElementById('statBookingsDone').textContent = String(doneC);
+    document.getElementById('adminNewBookingsBadge').textContent = String(newC);
+
+    const q = (document.getElementById('bookingsSearch')?.value || '').trim().toLowerCase();
+    const stFilter = document.getElementById('bookingsStatusFilter')?.value || 'الكل';
+    const filtered = bookings.filter((b) => {
+      const mS = stFilter === 'الكل' || (b.status || 'جديد') === stFilter;
+      const hay = [b.id, b.customerName, b.phone, b.plateNumber, b.location, b.packageName, b.mbankRef].filter(Boolean).join(' ').toLowerCase();
+      return mS && (!q || hay.includes(q));
+    });
+
+    const list = document.getElementById('adminBookingsList');
+    if (!filtered.length) {
+      list.innerHTML = `<div class="offers-empty">${isAr() ? 'لا توجد حجوزات مطابقة.' : 'No matching bookings.'}</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered
+      .map((b) => {
+        const isConfirm = pendingDeleteBookingId === b.id;
+        const isLockedPaid = Boolean(b.isPaid || b.mbankVerified || b.paymentMethod === 'رصيد الباقة');
+        const assignedWk = workers.find((w) => (w.email || '').toLowerCase() === (b.assignedWorkerEmail || '').toLowerCase());
+        return `
+        <article class="booking-admin-card">
+          <div class="booking-admin-head">
+            <div>
+              <div class="booking-admin-name">${escapeHtml(b.customerName || '—')} · <span class="booking-plate-chip ltr">${escapeHtml(b.plateNumber || '—')}</span> ${isLockedPaid ? '<span class="lock-badge">🔒 مدفوعة (مقفلة)</span>' : ''}</div>
+              <div class="booking-admin-sub">#${escapeHtml(b.id.slice(0, 8).toUpperCase())} · ${escapeHtml(b.location || '')} · ${escapeHtml(b.paymentMethod || 'كاش')} ${b.mbankRef ? `(${escapeHtml(b.mbankRef)})` : ''}</div>
+            </div>
+            <span class="status-pill ${b.status === 'مكتمل' ? 'status-done' : b.status === 'في الطريق' ? 'status-onway' : 'status-new'}">${escapeHtml(b.status || 'جديد')}</span>
+          </div>
+
+          <div class="booking-admin-grid">
+            <div class="booking-meta-cell"><span class="booking-meta-label">الباقة / الإجمالي</span><span class="booking-meta-val" style="color:var(--gold-bright);">${escapeHtml(b.packageName || '')} — <span class="num">${escapeHtml(b.totalAmount || 0)} AED</span></span></div>
+            <div class="booking-meta-cell"><span class="booking-meta-label">إسناد لعامل ميداني</span>
+              <select class="select" style="min-height:36px;padding:4px 10px;" data-assign-worker="${escapeHtml(b.id)}">
+                <option value="">غير مسند</option>
+                ${workers.map((w) => `<option value="${escapeHtml(w.email)}" ${b.assignedWorkerEmail === w.email ? 'selected' : ''}>${escapeHtml(w.name)} (${escapeHtml(w.email)})</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="booking-admin-actions">
+            <select class="select booking-status-select" data-adm-status="${escapeHtml(b.id)}">
+              ${ALL_STATUSES.map((st) => `<option value="${st}" ${(b.status || 'جديد') === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+            <div class="booking-action-btns">
+              ${!isLockedPaid && b.paymentMethod !== 'Mbank' ? `<button type="button" class="btn btn-ghost btn-sm" data-mark-paid="${escapeHtml(b.id)}">اعتماد الدفع وقفل المبلغ</button>` : ''}
+              ${b.paymentMethod === 'Mbank' ? `<button type="button" class="btn ${b.mbankVerified ? 'btn-wa' : 'btn-ghost'} btn-sm" data-verify-mbank="${escapeHtml(b.id)}" data-cur="${b.mbankVerified ? '1' : '0'}">${b.mbankVerified ? '✓ مؤكد Mbank' : 'تأكيد تحويل Mbank'}</button>` : ''}
+              <a class="btn btn-silver-outline btn-sm" href="${escapeHtml(buildWorkerDispatchWa(b, assignedWk))}" target="_blank" rel="noopener noreferrer">إرسال للعامل واتساب</a>
+              <button type="button" class="btn btn-silver-outline btn-sm" data-adm-inv="${escapeHtml(b.id)}">الفاتورة</button>
+              ${normalizeCustomerWa(b.phone) ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${normalizeCustomerWa(b.phone)}?text=${encodeURIComponent(`مرحباً ${b.customerName}، تحديث طلبك رقم ${b.id.slice(0,8).toUpperCase()}: ${b.status}`)}" target="_blank" rel="noopener noreferrer">واتساب العميل</a>` : ''}
+              ${isConfirm
+                ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-adm-cdel="${escapeHtml(b.id)}">تأكيد نهائي للحذف</button><button type="button" class="btn btn-ghost btn-sm" data-adm-cancel>إلغاء</button>`
+                : `<button type="button" class="btn btn-danger-ghost btn-sm" data-adm-del="${escapeHtml(b.id)}">حذف</button>`}
+            </div>
+          </div>
+        </article>`;
       })
       .join('');
 
-    listEl.querySelectorAll('[data-booking-status]').forEach((select) => {
-      select.addEventListener('change', () => {
-        const id = select.getAttribute('data-booking-status');
-        updateBookingStatus(id, select.value);
-      });
-    });
-
-    listEl.querySelectorAll('[data-booking-del]').forEach((btn) => {
+    list.querySelectorAll('[data-adm-status]').forEach((s) => s.addEventListener('change', () => updateBookingField(s.getAttribute('data-adm-status'), { status: s.value })));
+    list.querySelectorAll('[data-assign-worker]').forEach((s) =>
+      s.addEventListener('change', () => {
+        const em = s.value;
+        const wk = workers.find((w) => w.email === em);
+        updateBookingField(s.getAttribute('data-assign-worker'), { assignedWorkerEmail: em, assignedWorkerName: wk?.name || '' });
+      })
+    );
+    list.querySelectorAll('[data-mark-paid]').forEach((btn) =>
+      btn.addEventListener('click', () => updateBookingField(btn.getAttribute('data-mark-paid'), { isPaid: true, paidAt: new Date().toISOString() }))
+    );
+    list.querySelectorAll('[data-verify-mbank]').forEach((btn) =>
       btn.addEventListener('click', () => {
-        pendingDeleteBookingId = btn.getAttribute('data-booking-del');
-        renderAdminBookings();
-      });
-    });
-
-    listEl.querySelectorAll('[data-booking-cancel-del]').forEach((btn) => {
+        const nextVal = btn.getAttribute('data-cur') !== '1';
+        updateBookingField(btn.getAttribute('data-verify-mbank'), { mbankVerified: nextVal, isPaid: nextVal });
+      })
+    );
+    list.querySelectorAll('[data-adm-inv]').forEach((btn) =>
       btn.addEventListener('click', () => {
-        pendingDeleteBookingId = null;
-        renderAdminBookings();
-      });
-    });
-
-    listEl.querySelectorAll('[data-booking-confirm-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        deleteBooking(btn.getAttribute('data-booking-confirm-del'));
-      });
-    });
+        const b = bookings.find((x) => x.id === btn.getAttribute('data-adm-inv'));
+        if (b) openInvoiceModal(b);
+      })
+    );
+    list.querySelectorAll('[data-adm-del]').forEach((btn) =>
+      btn.addEventListener('click', () => { pendingDeleteBookingId = btn.getAttribute('data-adm-del'); renderAdminBookings(); })
+    );
+    list.querySelectorAll('[data-adm-cancel]').forEach((btn) =>
+      btn.addEventListener('click', () => { pendingDeleteBookingId = null; renderAdminBookings(); })
+    );
+    list.querySelectorAll('[data-adm-cdel]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-adm-cdel');
+        try { await deleteDoc(doc(db, 'bookings', id)); pendingDeleteBookingId = null; showToast('تم الحذف النهائي للطلب'); } catch {}
+      })
+    );
   }
 
-  async function handleAdminLoginSubmit(e) {
-    e.preventDefault();
-    const errorEl = document.getElementById('adminLoginError');
-    const emailInput = document.getElementById('adminEmail');
-    const passInput = document.getElementById('adminPassword');
-    const submitBtn = document.getElementById('adminLoginBtn');
-    const submitLabel = submitBtn?.querySelector('span');
+  function renderAdminOffersAndSettings() {
+    document.getElementById('setWhatsappNumber').value = sanitizePhone(state.whatsappNumber);
+    document.getElementById('setMbankIban').value = state.mbankIban || '';
+    document.getElementById('setLoyaltyTarget').value = String(state.loyaltyTarget || 5);
+    document.getElementById('setWeatherActive').value = state.weatherAlert?.active ? 'on' : 'off';
+    document.getElementById('setWeatherTextAr').value = state.weatherAlert?.ar || '';
+    document.getElementById('setWeatherTextEn').value = state.weatherAlert?.en || '';
+    document.getElementById('setEmailJsService').value = state.emailJs?.serviceId || '';
+    document.getElementById('setEmailJsTemplate').value = state.emailJs?.templateId || '';
+    document.getElementById('setEmailJsKey').value = state.emailJs?.publicKey || '';
+    renderDubaiZones();
+    renderSubAdminsList();
 
-    const showLoginError = (msg) => {
-      if (!errorEl) return;
-      errorEl.textContent = msg;
-      errorEl.classList.remove('hidden');
+    const grid = document.getElementById('corePricesSettingsGrid');
+    if (grid) {
+      grid.innerHTML = state.corePackages
+        .map((p) => `<div class="field"><label>${escapeHtml(p.titleAr)}</label><input class="input num" type="number" min="1" data-core-price-id="${escapeHtml(p.id)}" value="${p.price}" required /></div>`)
+        .join('');
+    }
+
+    const list = document.getElementById('dashOfferList');
+    if (list) {
+      list.innerHTML = state.offers
+        .map(
+          (o) => `
+          <div class="dash-offer-item ${o.active ? '' : 'paused'}">
+            <div class="dash-offer-top">
+              <div><div class="dash-offer-title">${escapeHtml(o.title)}</div><div class="dash-offer-meta">${escapeHtml(o.category)} · ${escapeHtml(o.priceText)}</div></div>
+              <span class="status-pill ${o.active ? 'status-active' : 'status-paused'}">${o.active ? 'نشط' : 'موقوف'}</span>
+            </div>
+            <div class="dash-offer-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-off-tog="${escapeHtml(o.id)}">${o.active ? 'إيقاف' : 'تفعيل'}</button>
+              <button type="button" class="btn btn-silver-outline btn-sm" data-off-edit="${escapeHtml(o.id)}">تعديل</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-off-del="${escapeHtml(o.id)}">حذف</button>
+            </div>
+          </div>`
+        )
+        .join('');
+      list.querySelectorAll('[data-off-tog]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const o = state.offers.find((x) => x.id === b.getAttribute('data-off-tog'));
+          if (o) { o.active = !o.active; syncSiteSettingsToCloud(); saveState(); renderAdminOffersAndSettings(); renderOffersSection(); populateBookingPackageOptions(); }
+        })
+      );
+      list.querySelectorAll('[data-off-edit]').forEach((b) =>
+        b.addEventListener('click', () => startEditOffer(b.getAttribute('data-off-edit')))
+      );
+      list.querySelectorAll('[data-off-del]').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.offers = state.offers.filter((x) => x.id !== b.getAttribute('data-off-del'));
+          saveState();
+          syncSiteSettingsToCloud();
+          renderAdminOffersAndSettings();
+          renderOffersSection();
+          populateBookingPackageOptions();
+        })
+      );
+    }
+  }
+
+  function renderSubAdminsList() {
+    const list = document.getElementById('subAdminsList');
+    if (!list) return;
+    const subs = Array.isArray(state.subAdmins) ? state.subAdmins : [];
+    if (!subs.length) {
+      list.innerHTML = `<div class="offers-empty">لا يوجد مشرفون مساعدون حالياً — أنت المالك الأعلى الوحيد (${escapeHtml(SUPER_ADMIN_EMAIL)}).</div>`;
+      return;
+    }
+    list.innerHTML = subs
+      .map((sa) => {
+        const active = isSubAdminActive(sa);
+        const durText = sa.duration === 'temporary' && sa.expiresAt
+          ? `مؤقت حتى: ${new Date(sa.expiresAt).toLocaleString('ar-AE')}`
+          : 'إشراف دائم';
+        const permTags = (sa.permissions || []).map((p) => `<span class="perm-tag">${escapeHtml(PERM_LABELS[p] || p)}</span>`).join('');
+        return `
+          <div class="dash-offer-item ${active ? '' : 'paused'}">
+            <div class="dash-offer-top">
+              <div>
+                <div class="dash-offer-title">${escapeHtml(sa.name || 'مشرف مساعد')}</div>
+                <div class="dash-offer-meta ltr">${escapeHtml(sa.email)}</div>
+                <div class="dash-offer-meta">${escapeHtml(durText)}</div>
+              </div>
+              <span class="status-pill ${active ? 'status-active' : 'status-paused'}">${active ? 'نشط' : 'منتهي'}</span>
+            </div>
+            <div class="perm-checkbox-grid" style="margin-top:8px;">${permTags}</div>
+            <div class="dash-offer-actions">
+              <button type="button" class="btn btn-silver-outline btn-sm" data-sa-edit="${escapeHtml(sa.email)}">تعديل الصلاحيات</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-sa-del="${escapeHtml(sa.email)}">إزالة فورية</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    list.querySelectorAll('[data-sa-edit]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const email = btn.getAttribute('data-sa-edit');
+        const sa = state.subAdmins.find((x) => x.email === email);
+        if (!sa) return;
+        editingSubAdminEmail = sa.email;
+        document.getElementById('subAdminName').value = sa.name || '';
+        document.getElementById('subAdminEmail').value = sa.email;
+        document.getElementById('subAdminDuration').value = sa.duration || 'permanent';
+        document.getElementById('subAdminExpiryWrap')?.classList.toggle('hidden', sa.duration !== 'temporary');
+        document.getElementById('subAdminExpiry').value = sa.expiresAt || '';
+        document.querySelectorAll('#subAdminPermsGrid input[type="checkbox"]').forEach((cb) => {
+          cb.checked = (sa.permissions || []).includes(cb.value);
+        });
+        document.getElementById('subAdminSubmitBtn').textContent = 'حفظ تعديل الصلاحيات';
+        document.getElementById('subAdminCancelEditBtn').classList.remove('hidden');
+      })
+    );
+    list.querySelectorAll('[data-sa-del]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const email = btn.getAttribute('data-sa-del');
+        if (email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return showToast('المالك الأعلى محمي ولا يمكن حذفه.');
+        state.subAdmins = state.subAdmins.filter((x) => x.email !== email);
+        saveState();
+        syncSiteSettingsToCloud();
+        renderSubAdminsList();
+        showToast('تمت إزالة المشرف المساعد فوراً.');
+      })
+    );
+  }
+
+  function startEditOffer(id) {
+    const o = state.offers.find((x) => x.id === id);
+    if (!o) return;
+    editingOfferId = id;
+    document.getElementById('offerFormHeading').textContent = 'تعديل العرض';
+    document.getElementById('offerSubmitBtn').textContent = 'حفظ التعديلات';
+    document.getElementById('offerCancelEditBtn').classList.remove('hidden');
+    document.getElementById('offTitle').value = o.title;
+    document.getElementById('offCategory').value = o.category;
+    document.getElementById('offVehicle').value = o.vehicleType;
+    document.getElementById('offPrice').value = o.priceText;
+    document.getElementById('offOldPrice').value = o.originalPriceText || '';
+    document.getElementById('offBadge').value = o.badge || '';
+    document.getElementById('offDesc').value = o.description;
+    document.getElementById('offFeatures').value = (o.features || []).join('\n');
+    document.getElementById('offActive').checked = Boolean(o.active);
+  }
+
+  async function syncSiteSettingsToCloud() {
+    if (!db || (!hasAdminPerm('settings') && !hasAdminPerm('offers') && !hasAdminPerm('subs') && userRole !== 'super_admin')) return;
+    try {
+      await setDoc(doc(db, 'settings', 'site'), {
+        whatsappNumber: state.whatsappNumber,
+        mbankIban: state.mbankIban,
+        loyaltyTarget: state.loyaltyTarget || 5,
+        weatherAlert: state.weatherAlert,
+        emailJs: state.emailJs,
+        dubaiZones: state.dubaiZones,
+        subAdmins: state.subAdmins,
+        corePackages: state.corePackages,
+        offers: state.offers,
+        coupons: state.coupons,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch {}
+  }
+
+  function renderAdminSubsAndCoupons() {
+    const wList = document.getElementById('adminWalletsList');
+    if (wList) {
+      wList.innerHTML = wallets.length
+        ? wallets.map((w) => `<div class="dash-offer-item"><div class="dash-offer-top"><div><div class="dash-offer-title ltr">${escapeHtml(w.id)}</div><div class="dash-offer-meta">${escapeHtml(w.plan || '')} · انتهاء: ${escapeHtml(w.expiry || '—')}</div></div><span class="status-pill status-active num">${escapeHtml(w.credits || 0)} غسلات</span></div></div>`).join('')
+        : `<div class="offers-empty">لا توجد محافظ عملاء مشحونة بعد.</div>`;
+    }
+
+    const cList = document.getElementById('adminCouponsList');
+    if (cList) {
+      cList.innerHTML = state.coupons
+        .map((c) => `
+          <div class="dash-offer-item">
+            <div class="dash-offer-top">
+              <div><div class="dash-offer-title ltr">${escapeHtml(c.code)} — ${c.percent}%</div><div class="dash-offer-meta">ينتهي: ${escapeHtml(c.expiry)}</div></div>
+              <span class="status-pill ${c.active ? 'status-active' : 'status-paused'}">${c.active ? 'نشط' : 'متوقف'}</span>
+            </div>
+            <div class="dash-offer-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-cp-tog="${escapeHtml(c.id)}">${c.active ? 'إيقاف' : 'تفعيل'}</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-cp-del="${escapeHtml(c.id)}">حذف</button>
+            </div>
+          </div>`)
+        .join('');
+      cList.querySelectorAll('[data-cp-tog]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const c = state.coupons.find((x) => x.id === b.getAttribute('data-cp-tog'));
+          if (c) { c.active = !c.active; saveState(); syncSiteSettingsToCloud(); renderAdminSubsAndCoupons(); }
+        })
+      );
+      cList.querySelectorAll('[data-cp-del]').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.coupons = state.coupons.filter((x) => x.id !== b.getAttribute('data-cp-del'));
+          saveState();
+          syncSiteSettingsToCloud();
+          renderAdminSubsAndCoupons();
+        })
+      );
+    }
+  }
+
+  function renderAdminWorkers() {
+    const list = document.getElementById('adminWorkersList');
+    if (!list) return;
+    if (!workers.length) {
+      list.innerHTML = `<div class="offers-empty">لم تتم إضافة عمال بعد.</div>`;
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    list.innerHTML = workers
+      .map((w) => {
+        const assigned = bookings.filter((b) => (b.assignedWorkerEmail || '').toLowerCase() === (w.email || '').toLowerCase());
+        const done = assigned.filter((b) => b.status === 'مكتمل');
+        const doneToday = done.filter((b) => String(b.scheduledAt || b.bookingTime || '').slice(0, 10) === todayStr).length;
+        const ratings = done.map((b) => Number(b.rating || 0)).filter((r) => r > 0);
+        const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
+        const commLabel = w.commissionType === 'fixed' ? `${Number(w.commissionValue || 0)} AED / غسلة` : `${Number(w.commissionValue || 25)}% عمولة`;
+        return `
+          <div class="dash-offer-item">
+            <div class="dash-offer-top">
+              <div><div class="dash-offer-title">${escapeHtml(w.name)}</div><div class="dash-offer-meta ltr">${escapeHtml(w.email)} · ${escapeHtml(w.area || '')} · ${escapeHtml(commLabel)}</div></div>
+              <span class="status-pill status-active">★ ${avg}</span>
+            </div>
+            <div class="dash-offer-meta"><span>إجمالي المهام: <strong class="num">${assigned.length}</strong></span><span>مكتملة اليوم: <strong class="num">${doneToday}</strong></span><span>إجمالي المكتمل: <strong class="num">${done.length}</strong></span></div>
+            <div class="dash-offer-actions"><button type="button" class="btn btn-danger-ghost btn-sm" data-wrk-del="${escapeHtml(w.id)}">إزالة العامل</button></div>
+          </div>`;
+      })
+      .join('');
+    list.querySelectorAll('[data-wrk-del]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        try { await deleteDoc(doc(db, 'workers', b.getAttribute('data-wrk-del'))); showToast('تم حذف العامل'); } catch {}
+      })
+    );
+  }
+
+  function renderAdminAccounting() {
+    const validBookings = bookings.filter((b) => b.status !== 'ملغي');
+    const revenue = validBookings.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+    const mbankConfirmed = validBookings.filter((b) => b.paymentMethod === 'Mbank' && b.mbankVerified).reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+    const expTotal = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const net = Math.round((revenue - expTotal) * 100) / 100;
+
+    document.getElementById('accStatRevenue').textContent = `${Math.round(revenue)} AED`;
+    document.getElementById('accStatMbank').textContent = `${Math.round(mbankConfirmed)} AED`;
+    document.getElementById('accStatExpenses').textContent = `${Math.round(expTotal)} AED`;
+    document.getElementById('accStatNetProfit').textContent = `${net} AED`;
+
+    const expDateInp = document.getElementById('expDate');
+    if (expDateInp && !expDateInp.value) expDateInp.value = new Date().toISOString().slice(0, 10);
+
+    const list = document.getElementById('adminExpensesList');
+    if (list) {
+      list.innerHTML = expenses.length
+        ? expenses
+            .map((e) => {
+              const isConfirm = pendingDeleteExpenseId === e.id;
+              return `
+              <div class="dash-offer-item">
+                <div class="dash-offer-top">
+                  <div><div class="dash-offer-title">${escapeHtml(e.title)}</div><div class="dash-offer-meta">${escapeHtml(e.category)} · ${escapeHtml(e.date || '')}</div></div>
+                  <strong class="num" style="color:#fca5a5;">-${escapeHtml(e.amount)} AED</strong>
+                </div>
+                <div class="dash-offer-actions">
+                  ${isConfirm
+                    ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-exp-cdel="${escapeHtml(e.id)}">تأكيد نهائي للحذف</button><button type="button" class="btn btn-ghost btn-sm" data-exp-cancel>إلغاء</button>`
+                    : `<button type="button" class="btn btn-danger-ghost btn-sm" data-exp-del="${escapeHtml(e.id)}">حذف</button>`}
+                </div>
+              </div>`;
+            })
+            .join('')
+        : `<div class="offers-empty">لا توجد مصروفات مسجلة بعد.</div>`;
+      list.querySelectorAll('[data-exp-del]').forEach((b) =>
+        b.addEventListener('click', () => { pendingDeleteExpenseId = b.getAttribute('data-exp-del'); renderAdminAccounting(); })
+      );
+      list.querySelectorAll('[data-exp-cancel]').forEach((b) =>
+        b.addEventListener('click', () => { pendingDeleteExpenseId = null; renderAdminAccounting(); })
+      );
+      list.querySelectorAll('[data-exp-cdel]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          try { await deleteDoc(doc(db, 'expenses', b.getAttribute('data-exp-cdel'))); pendingDeleteExpenseId = null; showToast('تم الحذف النهائي للمصروف'); } catch {}
+        })
+      );
+    }
+
+    // Worker Commission Calculator
+    const commList = document.getElementById('workerCommissionsList');
+    if (commList) {
+      if (!workers.length) {
+        commList.innerHTML = `<div class="offers-empty">أضف العمال من تبويب إدارة العمال لحساب المستحقات والعمولات تلقائياً.</div>`;
+      } else {
+        commList.innerHTML = workers
+          .map((w) => {
+            const done = bookings.filter(
+              (b) => b.status === 'مكتمل' && (b.assignedWorkerEmail || '').toLowerCase() === (w.email || '').toLowerCase()
+            );
+            const totalBilled = done.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+            const cType = w.commissionType === 'fixed' ? 'fixed' : 'percent';
+            const cVal = Number(w.commissionValue != null ? w.commissionValue : 25);
+            const earned = cType === 'fixed'
+              ? done.length * cVal
+              : Math.round(totalBilled * (cVal / 100) * 100) / 100;
+            const rateTxt = cType === 'fixed' ? `${cVal} AED / غسلة` : `${cVal}% من إجمالي الغسلات`;
+            return `
+              <div class="dash-offer-item">
+                <div class="dash-offer-top">
+                  <div>
+                    <div class="dash-offer-title">${escapeHtml(w.name)}</div>
+                    <div class="dash-offer-meta">${done.length} غسلة مكتملة · إجمالي التحصيل: <strong class="num">${Math.round(totalBilled)} AED</strong> · ${escapeHtml(rateTxt)}</div>
+                  </div>
+                  <strong class="num" style="color:var(--gold-bright);font-size:1.05rem;">${earned} AED</strong>
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+    }
+  }
+
+  function renderAdminBi() {
+    // Top Dubai Areas demand bars
+    const counts = {};
+    bookings.forEach((b) => {
+      const area = (b.location || 'أخرى').split('-')[0].trim();
+      counts[area] = (counts[area] || 0) + 1;
+    });
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const max = sorted[0]?.[1] || 1;
+    document.getElementById('areasBiChart').innerHTML = sorted.length
+      ? sorted
+          .map(([area, cnt]) => `<div class="bi-bar-row"><div class="bi-bar-meta"><span>${escapeHtml(area)}</span><span class="num">${cnt}</span></div><div class="bi-bar-track"><div class="bi-bar-fill" style="width:${Math.round((cnt / max) * 100)}%"></div></div></div>`)
+          .join('')
+      : `<div class="offers-empty">لا توجد بيانات مناطق كافية بعد.</div>`;
+
+    // 7-Day follow-up WhatsApp reminders
+    const cutoff = Date.now() - 7 * 86400000;
+    const dueMap = new Map();
+    bookings
+      .filter((b) => b.status === 'مكتمل')
+      .forEach((b) => {
+        const ms = Date.parse(b.bookingTime || '') || 0;
+        if (ms && ms <= cutoff && b.phone) {
+          dueMap.set(b.phone, b);
+        }
+      });
+    const fList = document.getElementById('followupList');
+    fList.innerHTML = dueMap.size
+      ? Array.from(dueMap.values())
+          .slice(0, 12)
+          .map((b) => `<div class="dash-offer-item"><div class="dash-offer-top"><div><div class="dash-offer-title">${escapeHtml(b.customerName)}</div><div class="dash-offer-meta">${escapeHtml(b.phone)} · ${escapeHtml(b.location || '')}</div></div><a class="btn btn-wa btn-sm" href="https://wa.me/${normalizeCustomerWa(b.phone)}?text=${encodeURIComponent(`مرحباً ${b.customerName}، مر أكثر من 7 أيام على آخر غسيل لسيارتك (${b.plateNumber || ''}). احجز غسيلك القادم بخصم DUBAI10!`)}" target="_blank" rel="noopener noreferrer">تذكير واتساب</a></div></div>`)
+          .join('')
+      : `<div class="offers-empty">لا يوجد عملاء متأخرون أكثر من 7 أيام حالياً.</div>`;
+
+    // QR Generator
+    const qrInput = document.getElementById('qrTargetUrl');
+    if (qrInput && !qrInput.value) qrInput.value = location.origin + location.pathname;
+    renderQrSvg(document.getElementById('siteQrBox'), qrInput?.value || location.href, 170);
+  }
+
+  // ---------- Excel / CSV Exports (Arabic UTF-8 BOM) ----------
+  function exportCsv(filename, headers, rows) {
+    const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = filename;
+    a.click();
+    showToast(`تم تصدير ${filename}`);
+  }
+
+  // ---------- Live Kiosk Mode ----------
+  function openKioskMode() {
+    const overlay = document.getElementById('kioskOverlay');
+    overlay?.classList.remove('hidden');
+    try { overlay?.requestFullscreen?.().catch(() => {}); } catch {}
+    renderKioskBoard();
+    clearInterval(kioskClockTimer);
+    const tick = () => {
+      const el = document.getElementById('kioskClock');
+      if (el) el.textContent = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
+    };
+    tick();
+    kioskClockTimer = setInterval(tick, 1000);
+  }
+
+  function closeKioskMode() {
+    document.getElementById('kioskOverlay')?.classList.add('hidden');
+    clearInterval(kioskClockTimer);
+    try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+  }
+
+  function renderKioskBoard() {
+    const board = document.getElementById('kioskBoard');
+    if (!board) return;
+    const cols = [
+      { key: 'جديد', label: 'طلبات جديدة' },
+      { key: 'في الطريق', label: 'في الطريق' },
+      { key: 'قيد التنفيذ', label: 'قيد الغسيل' },
+      { key: 'مكتمل', label: 'مكتملة مؤخراً' }
+    ];
+    board.innerHTML = cols
+      .map((c) => {
+        const items = bookings.filter((b) => (b.status || 'جديد') === c.key).slice(0, 8);
+        return `
+          <div class="kiosk-col">
+            <div class="kiosk-col-title"><span>${c.label}</span><span class="num">${items.length}</span></div>
+            ${items.map((b) => `<div class="kiosk-card"><strong>${escapeHtml(b.plateNumber || '—')}</strong><span style="font-size:0.8rem;color:var(--text-secondary);">${escapeHtml(b.location || '')}</span><span style="font-size:0.74rem;color:var(--gold-bright);">${escapeHtml(b.assignedWorkerName || b.packageName || '')}</span></div>`).join('')}
+          </div>`;
+      })
+      .join('');
+  }
+
+  // ---------- Smart Rule-Based Floating Chatbot ----------
+  function initChatbot() {
+    const panel = document.getElementById('chatbotPanel');
+    const msgs = document.getElementById('chatbotMessages');
+    const addMsg = (text, who) => {
+      const div = document.createElement('div');
+      div.className = `bot-msg ${who}`;
+      div.textContent = text;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+    };
+    addMsg(
+      isAr()
+        ? 'مرحباً بك في السهم الفضي! اسألني عن الأسعار (60–350 درهم)، خصم الأساطيل، الاشتراكات الشهرية، أو الدفع عبر Mbank.'
+        : 'Welcome to Al Sahm Al Fedi! Ask me about packages (60–350 AED), fleet discounts, monthly plans, or Mbank payments.',
+      'bot'
+    );
+
+    const answer = (q) => {
+      const lower = q.toLowerCase();
+      if (lower === 'prices' || lower.includes('سعر') || lower.includes('باقات') || lower.includes('price')) {
+        addMsg(state.corePackages.map((p) => `• ${isAr() ? p.titleAr : p.titleEn}: ${p.price} AED`).join('\n'), 'bot');
+      } else if (lower === 'calc' || lower.includes('أسطول') || lower.includes('خصم') || lower.includes('fleet')) {
+        addMsg(isAr() ? 'خصم الأساطيل يُطبق تلقائياً:\n• سيارتان = خصم 10%\n• 3 سيارات فأكثر = خصم 15%\nوكوبونات متاحة: DUBAI10 و VIP20' : 'Auto Fleet Discount:\n• 2 cars = 10% OFF\n• 3+ cars = 15% OFF\nCoupons: DUBAI10, VIP20', 'bot');
+      } else if (lower === 'subs' || lower.includes('اشتراك') || lower.includes('شهر') || lower.includes('sub')) {
+        addMsg(isAr() ? 'لدينا اشتراك 4 غسلات شهرياً (200 درهم صالون) و8 غسلات شهرياً (440 درهم VIP/SUV) برصيد محفوظ في حسابك!' : 'Monthly plans: 4 washes (200 AED Sedan) & 8 washes (440 AED VIP/SUV) credited to your account wallet.', 'bot');
+      } else if (lower === 'pay' || lower.includes('دفع') || lower.includes('mbank') || lower.includes('بنك')) {
+        addMsg(isAr() ? `الدفع متاح كاش، أو تحويل لبنك المارية المحلي (Mbank) على الآيبان: ${state.mbankIban}، أو خصم من رصيد الباقة.` : `Pay by Cash, Mbank transfer (IBAN: ${state.mbankIban}), or Monthly Wallet Credit.`, 'bot');
+      } else {
+        addMsg(isAr() ? `يسعدنا خدمتك فوراً! اضغط زر «احجز الآن» أو تواصل على واتساب: ${state.displayPhone}` : `We are ready to assist! Tap Book Now or WhatsApp us at ${state.displayPhone}.`, 'bot');
+      }
     };
 
-    if (errorEl) {
-      errorEl.textContent = '';
-      errorEl.classList.add('hidden');
-    }
-
-    if (!auth) {
-      showLoginError('خدمة Firebase Authentication غير مهيأة حالياً.');
-      return;
-    }
-
-    const email = (emailInput?.value || '').trim();
-    const password = passInput?.value || '';
-
-    if (!email || !password) {
-      showLoginError('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
-      return;
-    }
-
-    const originalLabel = submitLabel?.textContent || 'تسجيل الدخول إلى لوحة الإدارة';
-    if (submitBtn) submitBtn.disabled = true;
-    if (submitLabel) submitLabel.textContent = 'جاري التحقق وتسجيل الدخول...';
-
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      if (passInput) passInput.value = '';
-      showToast('تم تسجيل دخول المشرف بنجاح');
-    } catch (err) {
-      console.warn('Admin sign-in error:', err);
-      showLoginError(getAuthErrorMessage(err));
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-      if (submitLabel) submitLabel.textContent = originalLabel;
-    }
-  }
-
-  async function handleAdminLogout() {
-    if (!auth) return;
-    try {
-      stopBookingsSubscription();
-      await signOut(auth);
-      showToast('تم تسجيل الخروج بنجاح');
-    } catch (err) {
-      console.warn('Admin sign-out error:', err);
-      showToast('حدث خطأ أثناء تسجيل الخروج');
-    }
-  }
-
-  function initFirebaseAuthListener() {
-    if (!auth) {
-      authResolved = true;
-      syncAdminAuthView();
-      return;
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      authResolved = true;
-      currentUser = user || null;
-
-      if (currentUser) {
-        subscribeToBookings();
-      } else {
-        stopBookingsSubscription();
-        bookings = [];
-        bookingsLoading = false;
-        pendingDeleteBookingId = null;
-        updatingBookingIds.clear();
-        setBookingsError('');
-        setBookingsSyncStatus('غير متصل');
-      }
-
-      if (currentView === 'dashboard') {
-        syncAdminAuthView();
-      }
+    document.getElementById('toggleChatbotBtn')?.addEventListener('click', () => panel?.classList.toggle('hidden'));
+    document.getElementById('closeChatbotBtn')?.addEventListener('click', () => panel?.classList.add('hidden'));
+    document.getElementById('chatbotQuickBtns')?.querySelectorAll('button').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        addMsg(btn.textContent, 'user');
+        answer(btn.getAttribute('data-bot-q'));
+      })
+    );
+    document.getElementById('chatbotForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('chatbotInput');
+      const v = inp?.value.trim();
+      if (!v) return;
+      addMsg(v, 'user');
+      inp.value = '';
+      answer(v);
     });
   }
 
-  function handleRouteHash() {
-    const hash = (window.location.hash || '').toLowerCase();
-    if (hash === '#admin' || hash === '#dashboard') {
-      switchView('dashboard');
-    } else if (currentView === 'dashboard') {
-      switchView('main', 'hero');
+  // ---------- View Switching ----------
+  function switchView(viewName, scrollTargetId) {
+    currentView = viewName;
+    document.body.classList.toggle('battery-saver-mode', viewName === 'worker');
+    document.getElementById('mainView')?.classList.toggle('hidden', viewName !== 'main');
+    document.getElementById('accountView')?.classList.toggle('hidden', viewName !== 'account');
+    document.getElementById('workerView')?.classList.toggle('hidden', viewName !== 'worker');
+    document.getElementById('dashboardView')?.classList.toggle('hidden', viewName !== 'dashboard');
+
+    if (viewName === 'main') {
+      if (scrollTargetId && scrollTargetId !== 'hero') {
+        requestAnimationFrame(() => document.getElementById(scrollTargetId)?.scrollIntoView({ behavior: 'smooth' }));
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    } else if (viewName === 'account') {
+      window.scrollTo({ top: 0 });
+      renderCustomerAccount();
+    } else if (viewName === 'worker') {
+      window.scrollTo({ top: 0 });
+      renderWorkerDashboard();
+    } else if (viewName === 'dashboard') {
+      window.scrollTo({ top: 0 });
+      syncAdminGate();
+    }
+    document.getElementById('mobileDrawer')?.classList.remove('open');
+    document.getElementById('drawerBackdrop')?.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function syncAdminGate() {
+    const loadEl = document.getElementById('adminAuthLoading');
+    const loginEl = document.getElementById('adminLoginSection');
+    const contentEl = document.getElementById('adminDashboardContent');
+    if (!authResolved && auth) {
+      loadEl?.classList.remove('hidden');
+      loginEl?.classList.add('hidden');
+      contentEl?.classList.add('hidden');
+      return;
+    }
+    loadEl?.classList.add('hidden');
+    if (!currentUser || !isAnyAdmin()) {
+      loginEl?.classList.remove('hidden');
+      contentEl?.classList.add('hidden');
+      return;
+    }
+    loginEl?.classList.add('hidden');
+    contentEl?.classList.remove('hidden');
+    document.getElementById('adminUserEmail').textContent = userRole === 'super_admin'
+      ? `${currentUser.email} (المالك الأعلى)`
+      : `${currentUser.email} (مشرف مساعد)`;
+    setAdminTab(activeAdminTab);
+  }
+
+  // ---------- Firestore Real-Time Listeners ----------
+  function subscribeAllData() {
+    if (!db) return;
+
+    // Public site settings listener
+    onSnapshot(doc(db, 'settings', 'site'), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data();
+      if (d.whatsappNumber) state.whatsappNumber = sanitizePhone(d.whatsappNumber);
+      if (d.mbankIban) state.mbankIban = d.mbankIban;
+      if (d.loyaltyTarget) state.loyaltyTarget = Math.max(2, Math.min(20, Number(d.loyaltyTarget) || 5));
+      if (d.weatherAlert) state.weatherAlert = { ...state.weatherAlert, ...d.weatherAlert };
+      if (d.emailJs) state.emailJs = { ...state.emailJs, ...d.emailJs };
+      if (Array.isArray(d.dubaiZones) && d.dubaiZones.length) state.dubaiZones = d.dubaiZones;
+      if (Array.isArray(d.subAdmins)) state.subAdmins = d.subAdmins;
+      if (Array.isArray(d.corePackages) && d.corePackages.length === 6) state.corePackages = d.corePackages;
+      if (Array.isArray(d.offers)) state.offers = d.offers;
+      if (Array.isArray(d.coupons)) state.coupons = d.coupons;
+      saveState();
+      renderWeatherBanner();
+      renderDubaiZones();
+      renderCorePackages();
+      renderOffersSection();
+      populateBookingPackageOptions();
+      updateBookingSummary();
+      syncContactLinks();
+      if (currentView === 'dashboard') renderAdminActiveTab();
+      if (currentUser && currentUser.email.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase()) {
+        resolveUserRole(currentUser).then((nextRole) => {
+          if (nextRole !== userRole) {
+            userRole = nextRole;
+            if (currentView === 'dashboard') syncAdminGate();
+          }
+        });
+      }
+    }, () => {});
+  }
+
+  function startAuthedSubscriptions() {
+    stopAuthedSubscriptions();
+    if (!db || !currentUser) return;
+
+    bookingsUnsub = onSnapshot(collection(db, 'bookings'), (snap) => {
+      const next = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      next.sort((a, b) => (Date.parse(b.bookingTime || '') || 0) - (Date.parse(a.bookingTime || '') || 0));
+
+      if (initialBookingsLoaded && isAnyAdmin()) {
+        const fresh = next.filter((b) => !knownBookingIds.has(b.id));
+        if (fresh.length) {
+          playNewOrderChime();
+          showToast(`حجز جديد: ${fresh[0].customerName} (${fresh[0].location})`);
+          if (Notification.permission === 'granted' && navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.controller.postMessage({
+              type: 'SHOW_NOTIFICATION',
+              title: 'السهم الفضي — حجز جديد!',
+              body: `${fresh[0].customerName} · ${fresh[0].location} · ${fresh[0].totalAmount || 0} AED`,
+              url: './#admin'
+            });
+          }
+        }
+      }
+      knownBookingIds = new Set(next.map((b) => b.id));
+      initialBookingsLoaded = true;
+      bookings = next;
+
+      const syncEl = document.getElementById('bookingsSyncStatus');
+      if (syncEl) syncEl.textContent = isAr() ? `متزامن مباشرة · ${bookings.length} طلب` : `Live Synced · ${bookings.length} orders`;
+
+      if (currentView === 'dashboard' && activeAdminTab === 'bookings') renderAdminBookings();
+      if (currentView === 'dashboard' && activeAdminTab === 'accounting') renderAdminAccounting();
+      if (currentView === 'dashboard' && activeAdminTab === 'bi') renderAdminBi();
+      if (currentView === 'dashboard' && activeAdminTab === 'workers') renderAdminWorkers();
+      if (currentView === 'worker') renderWorkerDashboard();
+      if (currentView === 'account') renderCustomerAccount();
+      if (!document.getElementById('kioskOverlay')?.classList.contains('hidden')) renderKioskBoard();
+    }, () => {});
+
+    if (isAnyAdmin()) {
+      if (hasAdminPerm('workers') || hasAdminPerm('bookings') || hasAdminPerm('accounting')) {
+        workersUnsub = onSnapshot(collection(db, 'workers'), (snap) => {
+          workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          if (currentView === 'dashboard' && activeAdminTab === 'workers') renderAdminWorkers();
+          if (currentView === 'dashboard' && activeAdminTab === 'bookings') renderAdminBookings();
+          if (currentView === 'dashboard' && activeAdminTab === 'accounting') renderAdminAccounting();
+        }, () => {});
+      }
+
+      if (hasAdminPerm('accounting')) {
+        expensesUnsub = onSnapshot(collection(db, 'expenses'), (snap) => {
+          expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          if (currentView === 'dashboard' && activeAdminTab === 'accounting') renderAdminAccounting();
+        }, () => {});
+      }
+
+      if (hasAdminPerm('subs')) {
+        walletsUnsub = onSnapshot(collection(db, 'wallets'), (snap) => {
+          wallets = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          if (currentView === 'dashboard' && activeAdminTab === 'subs') renderAdminSubsAndCoupons();
+        }, () => {});
+      }
     }
   }
 
-  function syncAllViews() {
-    saveState();
-    syncContactLinks();
-    renderCorePackages();
-    renderOffersSection();
-    populateBookingPackageOptions();
-    updateWhatsAppPreview();
-    if (currentView === 'dashboard' && currentUser && activeAdminTab === 'offers') {
-      renderDashboard();
+  function stopAuthedSubscriptions() {
+    [bookingsUnsub, workersUnsub, expensesUnsub, walletsUnsub].forEach((fn) => { if (typeof fn === 'function') fn(); });
+    bookingsUnsub = workersUnsub = expensesUnsub = walletsUnsub = null;
+  }
+
+  async function resolveUserRole(user) {
+    activeSubAdminPerms = new Set();
+    if (!user) return 'guest';
+    const email = (user.email || '').toLowerCase();
+    if (email === SUPER_ADMIN_EMAIL.toLowerCase()) {
+      Object.keys(PERM_LABELS).forEach((p) => activeSubAdminPerms.add(p));
+      return 'super_admin';
     }
+    const sa = (state.subAdmins || []).find((x) => (x.email || '').toLowerCase() === email);
+    if (sa && isSubAdminActive(sa)) {
+      (sa.permissions || []).forEach((p) => activeSubAdminPerms.add(p));
+      return 'sub_admin';
+    }
+    if (db) {
+      try {
+        const wSnap = await getDocs(collection(db, 'workers'));
+        const isWorker = wSnap.docs.some((d) => (d.data().email || '').toLowerCase() === email);
+        if (isWorker) return 'worker';
+      } catch {}
+    }
+    return 'customer';
+  }
+
+  function initAuth() {
+    if (!auth) {
+      authResolved = true;
+      return;
+    }
+    onAuthStateChanged(auth, async (user) => {
+      authResolved = true;
+      currentUser = user || null;
+      userRole = await resolveUserRole(currentUser);
+      const portalLabel = document.getElementById('headerPortalLabel');
+      if (portalLabel) {
+        portalLabel.textContent = userRole === 'super_admin'
+          ? (isAr() ? 'لوحة الإدارة' : 'Admin')
+          : userRole === 'sub_admin'
+          ? (isAr() ? 'المشرف المساعد' : 'Sub-Admin')
+          : userRole === 'worker'
+          ? (isAr() ? 'مهام العامل' : 'Worker')
+          : currentUser
+          ? (isAr() ? 'حسابي' : 'My Account')
+          : t('nav_account');
+      }
+      if (currentUser) {
+        startAuthedSubscriptions();
+      } else {
+        stopAuthedSubscriptions();
+        bookings = [];
+      }
+      if (currentView === 'dashboard') syncAdminGate();
+      if (currentView === 'worker') renderWorkerDashboard();
+      if (currentView === 'account') renderCustomerAccount();
+    });
   }
 
   // ---------- Event Binding ----------
   function bindEvents() {
-    // Scroll header polish
-    const header = document.getElementById('siteHeader');
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (header) header.classList.toggle('scrolled', window.scrollY > 24);
-      },
-      { passive: true }
-    );
-
-    // Hash routing for #admin
-    window.addEventListener('hashchange', handleRouteHash);
-
-    // Navigation buttons
+    // Navigation
     document.querySelectorAll('[data-go]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
         const target = el.getAttribute('data-go');
-        if (target === 'dashboard') {
-          const dashTab = el.getAttribute('data-dash-tab') || 'bookings';
-          switchView('dashboard', null, dashTab);
-        } else {
-          switchView('main', target);
+        if (target === 'portal') {
+          if (isAnyAdmin()) switchView('dashboard');
+          else if (userRole === 'worker') switchView('worker');
+          else if (currentUser) switchView('account');
+          else document.getElementById('welcomeModal')?.classList.remove('hidden');
+          return;
         }
+        if (['dashboard', 'worker', 'account'].includes(target)) switchView(target);
+        else switchView('main', target);
       });
     });
 
-    // Mobile drawer
-    document.getElementById('mobileMenuBtn')?.addEventListener('click', openMobileDrawer);
-    document.getElementById('drawerCloseBtn')?.addEventListener('click', closeMobileDrawer);
-    document.getElementById('drawerBackdrop')?.addEventListener('click', closeMobileDrawer);
+    // Language toggle
+    document.getElementById('langToggleBtn')?.addEventListener('click', () => applyLanguage(isAr() ? 'en' : 'ar'));
+    document.getElementById('drawerLangBtn')?.addEventListener('click', () => applyLanguage(isAr() ? 'en' : 'ar'));
 
-    // Offers category filters
+    // Mobile drawer
+    document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
+      document.getElementById('mobileDrawer')?.classList.add('open');
+      document.getElementById('drawerBackdrop')?.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+    const closeDrawer = () => {
+      document.getElementById('mobileDrawer')?.classList.remove('open');
+      document.getElementById('drawerBackdrop')?.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    document.getElementById('drawerCloseBtn')?.addEventListener('click', closeDrawer);
+    document.getElementById('drawerBackdrop')?.addEventListener('click', closeDrawer);
+
+    // Offline manual sync
+    document.getElementById('syncDraftsNowBtn')?.addEventListener('click', syncOfflineDrafts);
+
+    // Sun Advisor & Package Finder
+    document.getElementById('sunAdvisorApplyBtn')?.addEventListener('click', () => {
+      const sel = document.getElementById('bookPackage');
+      if (sel) sel.value = sunRecommendedPkgId;
+      updateBookingSummary();
+      document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('finderVehicle')?.addEventListener('change', updatePackageFinder);
+    document.getElementById('finderCondition')?.addEventListener('change', updatePackageFinder);
+    document.getElementById('finderApplyBtn')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      setVehicleType(btn.getAttribute('data-target-veh') || 'صالون');
+      const sel = document.getElementById('bookPackage');
+      if (sel) sel.value = btn.getAttribute('data-target-pkg') || 'pkg-sedan';
+      updateBookingSummary();
+      document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Offer filters
     document.querySelectorAll('[data-offer-filter]').forEach((chip) => {
       chip.addEventListener('click', () => {
         activeOfferFilter = chip.getAttribute('data-offer-filter');
-        document.querySelectorAll('[data-offer-filter]').forEach((c) => {
-          c.classList.toggle('active', c === chip);
-        });
+        document.querySelectorAll('[data-offer-filter]').forEach((c) => c.classList.toggle('active', c === chip));
         renderOffersSection();
       });
     });
 
-    // Vehicle toggle buttons
-    document.querySelectorAll('[data-vehicle-btn]').forEach((btn) => {
+    // Booking controls
+    document.querySelectorAll('[data-vehicle-btn]').forEach((b) => b.addEventListener('click', () => setVehicleType(b.getAttribute('data-vehicle-btn'))));
+    document.querySelectorAll('[data-area-fill]').forEach((c) =>
+      c.addEventListener('click', () => {
+        document.getElementById('bookLocation').value = c.getAttribute('data-area-fill');
+        updateBookingSummary();
+      })
+    );
+    document.querySelectorAll('[data-schedule-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        setVehicleType(btn.getAttribute('data-vehicle-btn'));
+        const mode = btn.getAttribute('data-schedule-mode');
+        document.getElementById('bookScheduleMode').value = mode;
+        document.querySelectorAll('[data-schedule-mode]').forEach((x) => x.classList.toggle('active', x === btn));
+        document.getElementById('scheduleDateWrap')?.classList.toggle('hidden', mode !== 'مسبق');
+        document.getElementById('scheduleWeeklyWrap')?.classList.toggle('hidden', mode !== 'أسبوعي');
+        updateBookingSummary();
+      });
+    });
+    document.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        const v = r.value;
+        document.querySelectorAll('[data-pay-card]').forEach((c) => c.classList.toggle('active', c.getAttribute('data-pay-card') === v));
+        document.getElementById('mbankBox')?.classList.toggle('hidden', v !== 'Mbank');
+        updateBookingSummary();
       });
     });
 
-    // Quick Dubai areas chips
-    document.querySelectorAll('[data-area-fill]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const input = document.getElementById('bookLocation');
-        if (input) {
-          input.value = chip.getAttribute('data-area-fill');
-          input.classList.remove('invalid');
-          document.getElementById('errLocation')?.classList.remove('visible');
-          updateWhatsAppPreview();
-          input.focus();
-        }
-      });
+    document.getElementById('copyIbanBtn')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(state.mbankIban || '').catch(() => {});
+      showToast(isAr() ? 'تم نسخ رقم الآيبان بنجاح!' : 'IBAN copied!');
     });
 
-    // Live booking preview updates
-    ['bookName', 'bookPhone', 'bookPackage', 'bookLocation', 'bookPlate', 'bookNotes'].forEach((id) => {
+    // Voice, GPS, Camera OCR
+    document.getElementById('voiceLocationBtn')?.addEventListener('click', (e) => startVoiceInput('bookLocation', e.currentTarget));
+    document.getElementById('voiceNotesBtn')?.addEventListener('click', (e) => startVoiceInput('bookNotes', e.currentTarget));
+    document.getElementById('detectGpsBtn')?.addEventListener('click', detectDubaiGps);
+    document.getElementById('scanPlateBtn')?.addEventListener('click', openCameraScanner);
+    document.getElementById('closeCameraBtn')?.addEventListener('click', closeCameraScanner);
+    document.getElementById('capturePlateBtn')?.addEventListener('click', captureAndScanPlate);
+
+    // Before photo compression
+    document.getElementById('bookBeforePhoto')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        beforePhotoDataUrl = await compressImageFile(file, 640, 0.64);
+        const img = document.getElementById('beforePhotoPreview');
+        if (img) { img.src = beforePhotoDataUrl; img.classList.remove('hidden'); }
+        document.getElementById('beforePhotoStatus').textContent = isAr() ? 'تم ضغط وحفظ الصورة ✓' : 'Photo ready ✓';
+      } catch {
+        showToast(isAr() ? 'تعذر قراءة الصورة' : 'Could not read image');
+      }
+    });
+
+    // Signature
+    customerSigPad = initSignaturePad('customerSigCanvas');
+    document.getElementById('clearSigBtn')?.addEventListener('click', () => customerSigPad?.clear());
+
+    // Coupon apply
+    document.getElementById('applyCouponBtn')?.addEventListener('click', () => {
+      const code = (document.getElementById('bookCoupon')?.value || '').trim().toUpperCase();
+      const fb = document.getElementById('couponFeedback');
+      const found = state.coupons.find((c) => c.code.toUpperCase() === code && c.active);
+      const today = new Date().toISOString().slice(0, 10);
+      if (found && (!found.expiry || found.expiry >= today)) {
+        appliedCoupon = found;
+        fb.className = 'coupon-feedback';
+        fb.textContent = isAr() ? `تم تطبيق خصم ${found.percent}%!` : `Applied ${found.percent}% OFF!`;
+      } else {
+        appliedCoupon = null;
+        fb.className = 'coupon-feedback error';
+        fb.textContent = isAr() ? 'كود غير صالح أو منتهي الصلاحية.' : 'Invalid or expired coupon.';
+      }
+      updateBookingSummary();
+    });
+
+    // Profile save/load
+    document.getElementById('saveCurrentProfileBtn')?.addEventListener('click', saveCustomerProfile);
+    document.getElementById('loadSavedProfileBtn')?.addEventListener('click', loadCustomerProfile);
+
+    // Live updates
+    ['bookName', 'bookPhone', 'bookEmail', 'bookCarCount', 'bookPlate', 'bookColor', 'bookPackage', 'bookLocation', 'bookTower', 'bookSlot', 'bookNotes', 'bookMbankRef', 'bookScheduleDate'].forEach((id) => {
       const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener('input', () => {
-        el.classList.remove('invalid');
-        updateWhatsAppPreview();
-      });
-      el.addEventListener('change', updateWhatsAppPreview);
+      if (el) {
+        el.addEventListener('input', updateBookingSummary);
+        el.addEventListener('change', updateBookingSummary);
+      }
     });
 
-    // Booking submit & copy
     document.getElementById('bookingForm')?.addEventListener('submit', handleBookingSubmit);
-    document.getElementById('copyMsgBtn')?.addEventListener('click', copyBookingMessage);
-    document.getElementById('copyPreviewBtn')?.addEventListener('click', copyBookingMessage);
-
-    // Admin Auth controls
-    document.getElementById('adminLoginForm')?.addEventListener('submit', handleAdminLoginSubmit);
-    document.getElementById('adminLoginBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
-    document.getElementById('adminLogoutBtn')?.addEventListener('click', handleAdminLogout);
-    document.getElementById('toggleAdminPassword')?.addEventListener('click', () => {
-      const passInput = document.getElementById('adminPassword');
-      if (!passInput) return;
-      passInput.type = passInput.type === 'password' ? 'text' : 'password';
-    });
-
-    // Admin tabs
-    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setAdminTab(btn.getAttribute('data-admin-tab-btn'));
+    const copyMsg = () => {
+      navigator.clipboard?.writeText(composeBookingMessage(lastSavedBooking?.id || '')).catch(() => {});
+      showToast(isAr() ? 'تم نسخ الرسالة!' : 'Message copied!');
+    };
+    document.getElementById('copyMsgBtn')?.addEventListener('click', copyMsg);
+    document.getElementById('copyPreviewBtn')?.addEventListener('click', copyMsg);
+    document.getElementById('downloadIcsDraftBtn')?.addEventListener('click', () => {
+      downloadIcsFile(lastSavedBooking || {
+        plateNumber: document.getElementById('bookPlate')?.value,
+        location: document.getElementById('bookLocation')?.value,
+        scheduledAt: document.getElementById('bookScheduleDate')?.value
       });
     });
 
-    // Bookings management controls
+    // Tracking form
+    document.getElementById('trackSearchForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      lookupOrderForTracking(document.getElementById('trackIdInput')?.value);
+    });
+
+    // Welcome modal & Auth
+    let welcomeMode = 'login';
+    document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        welcomeMode = tab.getAttribute('data-auth-mode');
+        document.querySelectorAll('[data-auth-mode]').forEach((t) => t.classList.toggle('active', t === tab));
+        document.getElementById('welNameField')?.classList.toggle('hidden', welcomeMode !== 'signup');
+        document.getElementById('welcomeAuthSubmitBtn').textContent = welcomeMode === 'signup' ? t('tab_signup') : t('btn_signin');
+      });
+    });
+    const dismissWelcome = () => {
+      sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
+      document.getElementById('welcomeModal')?.classList.add('hidden');
+    };
+    document.getElementById('closeWelcomeBtn')?.addEventListener('click', dismissWelcome);
+    document.getElementById('continueGuestBtn')?.addEventListener('click', dismissWelcome);
+    document.getElementById('openAuthFromAccountBtn')?.addEventListener('click', () => document.getElementById('welcomeModal')?.classList.remove('hidden'));
+
+    document.getElementById('welcomeAuthForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('welcomeAuthError');
+      errEl.classList.add('hidden');
+      const email = document.getElementById('welEmail').value.trim();
+      const pass = document.getElementById('welPassword').value;
+      try {
+        if (welcomeMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, pass);
+          showToast(isAr() ? 'تم إنشاء حسابك بنجاح!' : 'Account created!');
+        } else {
+          await signInWithEmailAndPassword(auth, email, pass);
+          showToast(isAr() ? 'تم تسجيل الدخول!' : 'Signed in!');
+        }
+        dismissWelcome();
+      } catch (err) {
+        errEl.textContent = err.message || 'Auth error';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    // Account Referral Copy
+    document.getElementById('copyReferralBtn')?.addEventListener('click', () => {
+      const code = document.getElementById('accReferralCode')?.textContent || '';
+      navigator.clipboard?.writeText(code).catch(() => {});
+      showToast(isAr() ? `تم نسخ كود الدعوة: ${code}` : `Referral copied: ${code}`);
+    });
+
+    // Admin Login & Controls
+    document.getElementById('adminLoginForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+      errEl.classList.add('hidden');
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById('adminEmail').value.trim(), document.getElementById('adminPassword').value);
+        showToast(isAr() ? 'تم تسجيل الدخول' : 'Signed in');
+      } catch (err) {
+        errEl.textContent = isAr() ? 'البريد أو كلمة المرور غير صحيحة.' : 'Invalid credentials.';
+        errEl.classList.remove('hidden');
+      }
+    });
+    document.getElementById('toggleAdminPassword')?.addEventListener('click', () => {
+      const inp = document.getElementById('adminPassword');
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+    document.getElementById('adminLoginBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
+    document.getElementById('dashBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
+    document.getElementById('adminLogoutBtn')?.addEventListener('click', () => signOut(auth));
+    document.getElementById('workerLogoutBtn')?.addEventListener('click', () => signOut(auth));
+    document.getElementById('workerRefreshBtn')?.addEventListener('click', renderWorkerDashboard);
+
+    document.getElementById('enablePushBtn')?.addEventListener('click', async () => {
+      if (!('Notification' in window)) return showToast('الإشعارات غير مدعومة');
+      const perm = await Notification.requestPermission();
+      showToast(perm === 'granted' ? 'تم تفعيل إشعارات شاشة القفل!' : 'تم رفض إذن الإشعارات.');
+    });
+
+    document.getElementById('toggleSoundAlertBtn')?.addEventListener('click', (e) => {
+      state.soundAlert = !state.soundAlert;
+      saveState();
+      e.currentTarget.textContent = state.soundAlert ? t('sound_on') : t('sound_off');
+      if (state.soundAlert) playNewOrderChime();
+    });
+
+    document.getElementById('enterKioskBtn')?.addEventListener('click', openKioskMode);
+    document.getElementById('exitKioskBtn')?.addEventListener('click', closeKioskMode);
+
+    document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) =>
+      btn.addEventListener('click', () => setAdminTab(btn.getAttribute('data-admin-tab-btn')))
+    );
     document.getElementById('bookingsSearch')?.addEventListener('input', renderAdminBookings);
     document.getElementById('bookingsStatusFilter')?.addEventListener('change', renderAdminBookings);
-    document.getElementById('refreshBookingsBtn')?.addEventListener('click', refreshBookingsManually);
+    document.getElementById('refreshBookingsBtn')?.addEventListener('click', renderAdminBookings);
 
-    // Dashboard controls
-    document.getElementById('dashBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
-    document.getElementById('quickSettingsForm')?.addEventListener('submit', handleQuickSettingsSave);
-    document.getElementById('dashOfferForm')?.addEventListener('submit', handleOfferFormSubmit);
-    document.getElementById('offerCancelEditBtn')?.addEventListener('click', resetOfferForm);
-    document.getElementById('dashSearch')?.addEventListener('input', renderDashboardOfferList);
-    document.getElementById('dashCatFilter')?.addEventListener('change', renderDashboardOfferList);
-    document.getElementById('exportJsonBtn')?.addEventListener('click', exportConfigJson);
-    document.getElementById('importJsonBtn')?.addEventListener('click', () => {
-      document.getElementById('importJsonInput')?.click();
+    // Quick settings save (with strict UAE Mbank IBAN validator)
+    document.getElementById('quickSettingsForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawIban = document.getElementById('setMbankIban').value.trim();
+      const normalizedIban = normalizeUaeIban(rawIban);
+      const ibanErr = document.getElementById('ibanValidationMsg');
+      if (rawIban && !isValidUaeIban(normalizedIban)) {
+        if (ibanErr) {
+          ibanErr.textContent = 'صيغة آيبان غير صحيحة — يجب أن يبدأ بـ AE ويتبعه 21 رقماً (23 خانة إجمالاً).';
+          ibanErr.classList.add('show');
+        }
+        return showToast('يرجى التحقق من طول وصيغة آيبان بنك المارية (AE + 21 رقماً).');
+      }
+      if (ibanErr) { ibanErr.textContent = ''; ibanErr.classList.remove('show'); }
+
+      state.whatsappNumber = sanitizePhone(document.getElementById('setWhatsappNumber').value);
+      state.displayPhone = formatDisplayPhone(state.whatsappNumber);
+      state.mbankIban = normalizedIban || state.mbankIban;
+      state.loyaltyTarget = Math.max(2, Math.min(20, Number(document.getElementById('setLoyaltyTarget').value) || 5));
+      state.weatherAlert = {
+        active: document.getElementById('setWeatherActive').value === 'on',
+        ar: document.getElementById('setWeatherTextAr').value.trim(),
+        en: document.getElementById('setWeatherTextEn').value.trim()
+      };
+      state.emailJs = {
+        serviceId: document.getElementById('setEmailJsService').value.trim(),
+        templateId: document.getElementById('setEmailJsTemplate').value.trim(),
+        publicKey: document.getElementById('setEmailJsKey').value.trim()
+      };
+      document.querySelectorAll('[data-core-price-id]').forEach((inp) => {
+        const pkg = state.corePackages.find((p) => p.id === inp.getAttribute('data-core-price-id'));
+        if (pkg && Number(inp.value) > 0) pkg.price = Number(inp.value);
+      });
+      saveState();
+      syncSiteSettingsToCloud();
+      renderWeatherBanner();
+      renderCorePackages();
+      populateBookingPackageOptions();
+      updateBookingSummary();
+      syncContactLinks();
+      showToast('تم حفظ ونشر الإعدادات سحابياً بنجاح!');
     });
+
+    // Audio & Push notification test button
+    document.getElementById('testAudioPushBtn')?.addEventListener('click', async () => {
+      const prevSound = state.soundAlert;
+      state.soundAlert = true;
+      playNewOrderChime();
+      state.soundAlert = prevSound;
+      if ('Notification' in window) {
+        try {
+          const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+          if (perm === 'granted' && navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.controller.postMessage({
+              type: 'SHOW_NOTIFICATION',
+              title: 'اختبار تنبيه السهم الفضي',
+              body: 'الصوت وإشعارات الهاتف تعمل بنجاح!',
+              url: './#admin'
+            });
+            return showToast('تم تشغيل الصوت وإرسال إشعار تجريبي!');
+          }
+          if (perm === 'denied') return showToast('تم تشغيل الصوت (إشعارات المتصفح محظورة حالياً).');
+        } catch {}
+      }
+      showToast('تم اختبار رنين التنبيه الصوتي بنجاح!');
+    });
+
+    // Dubai Zones Manager
+    document.getElementById('addZoneBtn')?.addEventListener('click', () => {
+      const inp = document.getElementById('newZoneInput');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      if (!state.dubaiZones.includes(val)) {
+        state.dubaiZones.push(val);
+        saveState();
+        syncSiteSettingsToCloud();
+        renderDubaiZones();
+        showToast(`تمت إضافة المنطقة: ${val}`);
+      }
+      if (inp) inp.value = '';
+    });
+
+    // Granular Sub-Admins Form (Super Admin Only)
+    document.getElementById('subAdminDuration')?.addEventListener('change', (e) => {
+      document.getElementById('subAdminExpiryWrap')?.classList.toggle('hidden', e.target.value !== 'temporary');
+    });
+    document.getElementById('subAdminCancelEditBtn')?.addEventListener('click', () => {
+      editingSubAdminEmail = null;
+      document.getElementById('subAdminForm')?.reset();
+      document.getElementById('subAdminExpiryWrap')?.classList.add('hidden');
+      document.getElementById('subAdminSubmitBtn').textContent = 'إضافة المشرف المساعد';
+      document.getElementById('subAdminCancelEditBtn').classList.add('hidden');
+    });
+    document.getElementById('subAdminForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (userRole !== 'super_admin') return showToast('مخصص للمالك الأعلى فقط.');
+      const name = document.getElementById('subAdminName').value.trim();
+      const email = document.getElementById('subAdminEmail').value.trim().toLowerCase();
+      if (email === SUPER_ADMIN_EMAIL.toLowerCase()) return showToast('هذا البريد هو المالك الأعلى المحمي بالفعل.');
+      const duration = document.getElementById('subAdminDuration').value;
+      const expiresAt = duration === 'temporary' ? document.getElementById('subAdminExpiry').value : '';
+      if (duration === 'temporary' && !expiresAt) return showToast('يرجى تحديد تاريخ وساعة انتهاء الصلاحية.');
+      const permissions = Array.from(document.querySelectorAll('#subAdminPermsGrid input[type="checkbox"]:checked')).map((cb) => cb.value);
+      if (!permissions.length) return showToast('يرجى اختيار صلاحية واحدة على الأقل.');
+      const entry = { name, email, duration, expiresAt, permissions, updatedAt: new Date().toISOString() };
+      const idx = state.subAdmins.findIndex((x) => x.email === (editingSubAdminEmail || email));
+      if (idx >= 0) state.subAdmins[idx] = entry;
+      else state.subAdmins.push(entry);
+      editingSubAdminEmail = null;
+      e.target.reset();
+      document.getElementById('subAdminExpiryWrap')?.classList.add('hidden');
+      document.getElementById('subAdminSubmitBtn').textContent = 'إضافة المشرف المساعد';
+      document.getElementById('subAdminCancelEditBtn').classList.add('hidden');
+      saveState();
+      syncSiteSettingsToCloud();
+      renderSubAdminsList();
+      showToast('تم حفظ صلاحيات المشرف المساعد بنجاح!');
+    });
+
+    // UAE Plate live formatter & hint
+    document.getElementById('bookPlate')?.addEventListener('input', (e) => {
+      const formatted = formatUaePlate(e.target.value);
+      if (e.target.value !== formatted) e.target.value = formatted;
+      const hint = document.getElementById('plateValidationHint');
+      if (hint) {
+        if (!formatted) {
+          hint.textContent = '';
+          hint.className = 'plate-hint';
+        } else if (isValidUaePlate(formatted)) {
+          hint.textContent = isAr() ? '✓ صيغة اللوحة جاهزة للحجز' : '✓ Plate format looks valid';
+          hint.className = 'plate-hint valid';
+        } else {
+          hint.textContent = isAr() ? 'مثال: DXB - A 12345 (رمز الإمارة + الحرف + الأرقام)' : 'Example: DXB - A 12345';
+          hint.className = 'plate-hint warn';
+        }
+      }
+    });
+
+    // Smart Care Reminder CTA
+    document.getElementById('accCareBookBtn')?.addEventListener('click', () => switchView('main', 'booking'));
+
+    // B2B Corporate & Tower Quotation Modal
+    const calcB2bDiscount = (cars) => (cars >= 50 ? 30 : cars >= 25 ? 25 : cars >= 10 ? 20 : 15);
+    const updateB2bDiscPreview = () => {
+      const cars = Math.max(5, Number(document.getElementById('b2bCars')?.value || 10));
+      const el = document.getElementById('b2bDiscountDisplay');
+      if (el) el.value = `${calcB2bDiscount(cars)}%`;
+    };
+    document.getElementById('openB2bQuoteBtn')?.addEventListener('click', () => {
+      updateB2bDiscPreview();
+      document.getElementById('b2bQuoteModal')?.classList.remove('hidden');
+    });
+    document.getElementById('closeB2bModalBtn')?.addEventListener('click', () => document.getElementById('b2bQuoteModal')?.classList.add('hidden'));
+    document.getElementById('b2bCars')?.addEventListener('input', updateB2bDiscPreview);
+    document.getElementById('b2bQuoteForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const company = document.getElementById('b2bCompany').value.trim();
+      const contact = document.getElementById('b2bContact').value.trim();
+      const phone = document.getElementById('b2bPhone').value.trim();
+      const email = document.getElementById('b2bEmail').value.trim();
+      const cars = Math.max(5, Number(document.getElementById('b2bCars').value || 10));
+      const freq = Number(document.getElementById('b2bFreq').value || 4);
+      const unitPrice = Number(document.getElementById('b2bTier').value || 60);
+      const discPct = calcB2bDiscount(cars);
+      const gross = cars * freq * unitPrice;
+      const discountAmt = Math.round(gross * (discPct / 100));
+      const netBeforeVat = gross - discountAmt;
+      const vat = Math.round(netBeforeVat * 0.05 * 100) / 100;
+      const totalMonthly = Math.round((netBeforeVat + vat) * 100) / 100;
+      const ref = `QT-${Date.now().toString().slice(-6)}`;
+      lastB2bQuote = { ref, company, contact, phone, email, cars, freq, unitPrice, discPct, gross, discountAmt, vat, totalMonthly };
+      if (db) {
+        try { await addDoc(collection(db, 'quotes'), { ...lastB2bQuote, createdAt: serverTimestamp() }); } catch {}
+      }
+      const prev = document.getElementById('b2bQuotePreview');
+      if (prev) {
+        prev.innerHTML = `
+          <div class="invoice-sheet">
+            <div class="invoice-head">
+              <div class="invoice-brand">
+                <img src="assets/logo.png" alt="Logo" />
+                <div>
+                  <h2 style="margin:0;font-size:1.12rem;">السهم الفضي لغسيل السيارات في المواقف</h2>
+                  <div style="font-size:0.78rem;color:#4b5563;">AL SAHM AL FEDI PARKING CAR WASHING · DUBAI</div>
+                  <div style="font-size:0.8rem;font-weight:700;color:#92400e;">رخصة تجارية دبي: ${OFFICIAL_LICENSE}</div>
+                </div>
+              </div>
+              <div style="text-align:left;">
+                <strong>عرض سعر رسمي (Quotation)</strong><br/>
+                <span>#${escapeHtml(ref)}</span><br/>
+                <span style="font-size:0.78rem;color:#6b7280;">${new Date().toLocaleDateString('ar-AE')}</span>
+              </div>
+            </div>
+            <p style="font-size:0.88rem;margin:0 0 10px;"><strong>الجهة الطالبة:</strong> ${escapeHtml(company)} — المسؤول: ${escapeHtml(contact)} (${escapeHtml(phone)})</p>
+            <table class="invoice-table">
+              <thead><tr><th>البند</th><th>الكمية</th><th>المبلغ (AED)</th></tr></thead>
+              <tbody>
+                <tr><td>عقد غسيل شهري (${cars} مركبة × ${freq} زيارات × ${unitPrice} AED)</td><td class="num">${cars * freq} غسلة</td><td class="num">${gross}</td></tr>
+                <tr><td>خصم تعاقدي للأساطيل والأبراج (${discPct}%)</td><td>—</td><td class="num">-${discountAmt}</td></tr>
+                <tr><td>ضريبة القيمة المضافة 5%</td><td>—</td><td class="num">${vat}</td></tr>
+                <tr><td><strong>الإجمالي الشهري المتوقع</strong></td><td>—</td><td class="num"><strong>${totalMonthly} AED</strong></td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:0.78rem;color:#6b7280;margin-top:8px;">صلاحية العرض: 14 يوماً · يشمل توثيق صور قبل/بعد وفواتير ضريبية مبسطة شهرياً.</p>
+          </div>`;
+        prev.classList.remove('hidden');
+      }
+      document.getElementById('b2bPrintActions')?.classList.remove('hidden');
+      document.getElementById('b2bQuoteForm')?.classList.add('hidden');
+      showToast(`تم توليد عرض السعر ${ref} بنجاح!`);
+    });
+    document.getElementById('printB2bQuoteBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('resetB2bQuoteBtn')?.addEventListener('click', () => {
+      document.getElementById('b2bQuoteForm')?.classList.remove('hidden');
+      document.getElementById('b2bQuotePreview')?.classList.add('hidden');
+      document.getElementById('b2bPrintActions')?.classList.add('hidden');
+    });
+    document.getElementById('b2bSendWaBtn')?.addEventListener('click', () => {
+      const company = document.getElementById('b2bCompany').value.trim() || 'شركة/برج في دبي';
+      const cars = document.getElementById('b2bCars').value || '10';
+      const freq = document.getElementById('b2bFreq').value || '4';
+      const phone = document.getElementById('b2bPhone').value.trim();
+      const msg = `طلب عرض سعر تعاقدي (B2B) — السهم الفضي\nالجهة: ${company}\nعدد السيارات: ${cars}\nالتكرار شهرياً: ${freq} مرات\nالهاتف: ${phone}`;
+      window.open(buildWaUrl(msg), '_blank', 'noopener,noreferrer');
+    });
+
+    // Offer CRUD
+    document.getElementById('dashOfferForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const payload = {
+        id: editingOfferId || `offer-${Date.now()}`,
+        title: document.getElementById('offTitle').value.trim(),
+        category: document.getElementById('offCategory').value,
+        vehicleType: document.getElementById('offVehicle').value,
+        price: Number((document.getElementById('offPrice').value || '').replace(/[^\d.]/g, '')) || 95,
+        priceText: document.getElementById('offPrice').value.trim(),
+        originalPriceText: document.getElementById('offOldPrice').value.trim(),
+        badge: document.getElementById('offBadge').value.trim(),
+        description: document.getElementById('offDesc').value.trim(),
+        features: document.getElementById('offFeatures').value.split('\n').map((s) => s.trim()).filter(Boolean),
+        active: document.getElementById('offActive').checked
+      };
+      if (editingOfferId) {
+        const idx = state.offers.findIndex((o) => o.id === editingOfferId);
+        if (idx >= 0) state.offers[idx] = payload;
+      } else {
+        state.offers.unshift(payload);
+      }
+      editingOfferId = null;
+      e.target.reset();
+      document.getElementById('offerCancelEditBtn').classList.add('hidden');
+      document.getElementById('offerFormHeading').textContent = 'إضافة عرض جديد';
+      document.getElementById('offerSubmitBtn').textContent = 'إضافة العرض';
+      saveState();
+      syncSiteSettingsToCloud();
+      renderAdminOffersAndSettings();
+      renderOffersSection();
+      populateBookingPackageOptions();
+      showToast('تم حفظ العرض بنجاح');
+    });
+    document.getElementById('offerCancelEditBtn')?.addEventListener('click', () => {
+      editingOfferId = null;
+      document.getElementById('dashOfferForm')?.reset();
+      document.getElementById('offerCancelEditBtn').classList.add('hidden');
+    });
+
+    // Wallet top-up
+    document.getElementById('adminWalletForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+      const email = document.getElementById('walEmail').value.trim().toLowerCase();
+      const plan = document.getElementById('walPlan').value;
+      const credits = Number(document.getElementById('walCredits').value || 4);
+      const expiry = document.getElementById('walExpiry').value || '';
+      try {
+        const ref = doc(db, 'wallets', email);
+        const cur = await getDoc(ref);
+        const newCredits = (cur.exists() ? Number(cur.data().credits || 0) : 0) + credits;
+        await setDoc(ref, { email, plan, credits: newCredits, expiry, updatedAt: serverTimestamp() }, { merge: true });
+        e.target.reset();
+        showToast(`تم شحن محفظة ${email} (+${credits} غسلات)`);
+      } catch {
+        showToast('تعذر شحن المحفظة.');
+      }
+    });
+
+    // Coupon add
+    document.getElementById('adminCouponForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = document.getElementById('cpCode').value.trim().toUpperCase();
+      const percent = Number(document.getElementById('cpPercent').value || 10);
+      const expiry = document.getElementById('cpExpiry').value;
+      state.coupons.unshift({ id: `cp-${Date.now()}`, code, percent, expiry, active: true });
+      e.target.reset();
+      saveState();
+      syncSiteSettingsToCloud();
+      renderAdminSubsAndCoupons();
+      showToast(`تمت إضافة الكوبون ${code}`);
+    });
+
+    // Worker add (with Commission Rate)
+    document.getElementById('adminWorkerForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+      try {
+        await addDoc(collection(db, 'workers'), {
+          name: document.getElementById('wrkName').value.trim(),
+          email: document.getElementById('wrkEmail').value.trim().toLowerCase(),
+          phone: document.getElementById('wrkPhone').value.trim(),
+          area: document.getElementById('wrkArea').value.trim(),
+          commissionType: document.getElementById('wrkCommType')?.value || 'percent',
+          commissionValue: Number(document.getElementById('wrkCommValue')?.value || 25),
+          createdAt: serverTimestamp()
+        });
+        e.target.reset();
+        showToast('تمت إضافة العامل بنجاح');
+      } catch {
+        showToast('تعذر إضافة العامل.');
+      }
+    });
+
+    // Expense add
+    document.getElementById('adminExpenseForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+      try {
+        await addDoc(collection(db, 'expenses'), {
+          title: document.getElementById('expTitle').value.trim(),
+          amount: Number(document.getElementById('expAmount').value || 0),
+          category: document.getElementById('expCategory').value,
+          date: document.getElementById('expDate').value,
+          createdAt: serverTimestamp()
+        });
+        e.target.reset();
+        showToast('تم تسجيل المصروف بنجاح');
+      } catch {
+        showToast('تعذر تسجيل المصروف.');
+      }
+    });
+
+    // CSV exports
+    document.getElementById('exportBookingsCsvBtn')?.addEventListener('click', () => {
+      exportCsv(
+        'al-sahm-bookings.csv',
+        ['ID', 'Name', 'Phone', 'Plate', 'Vehicle', 'Package', 'Total AED', 'Payment', 'Mbank Ref', 'Status', 'Location', 'Worker'],
+        bookings.map((b) => [b.id, b.customerName, b.phone, b.plateNumber, b.vehicleType, b.packageName, b.totalAmount, b.paymentMethod, b.mbankRef, b.status, b.location, b.assignedWorkerName])
+      );
+    });
+    document.getElementById('exportExpensesCsvBtn')?.addEventListener('click', () => {
+      exportCsv(
+        'al-sahm-expenses.csv',
+        ['ID', 'Title', 'Amount AED', 'Category', 'Date'],
+        expenses.map((e) => [e.id, e.title, e.amount, e.category, e.date])
+      );
+    });
+
+    // QR Generator
+    document.getElementById('generateSiteQrBtn')?.addEventListener('click', () => {
+      renderQrSvg(document.getElementById('siteQrBox'), document.getElementById('qrTargetUrl')?.value || location.href, 170);
+    });
+    document.getElementById('downloadSiteQrBtn')?.addEventListener('click', () => {
+      const svg = document.getElementById('siteQrBox')?.innerHTML || '';
+      if (!svg) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      a.download = 'al-sahm-al-fedi-qr.svg';
+      a.click();
+    });
+
+    // Full JSON Backup & Restore
+    document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
+      const backup = { exportedAt: new Date().toISOString(), state, bookings, expenses, workers, wallets };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+      a.download = `al-sahm-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('تم تنزيل النسخة الاحتياطية الكاملة!');
+    });
+    document.getElementById('importJsonBtn')?.addEventListener('click', () => document.getElementById('importJsonInput')?.click());
     document.getElementById('importJsonInput')?.addEventListener('change', (e) => {
-      importConfigJson(e.target.files?.[0]);
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (parsed.state) {
+            state = { ...deepClone(DEFAULT_STATE), ...parsed.state };
+            saveState();
+            syncSiteSettingsToCloud();
+            applyLanguage(state.lang || 'ar');
+            showToast('تمت استعادة الإعدادات والعروض بنجاح!');
+          }
+        } catch {
+          showToast('ملف JSON غير صالح.');
+        }
+      };
+      reader.readAsText(file);
       e.target.value = '';
     });
-
-    document.getElementById('resetDefaultsBtn')?.addEventListener('click', (e) => {
-      const btn = e.currentTarget;
-      if (!pendingResetConfirm) {
-        pendingResetConfirm = true;
-        btn.textContent = 'اضغط مرة أخرى لتأكيد الاستعادة';
-        setTimeout(() => {
-          pendingResetConfirm = false;
-          btn.textContent = 'استعادة الإعدادات الافتراضية';
-        }, 4000);
-        return;
-      }
-      pendingResetConfirm = false;
-      btn.textContent = 'استعادة الإعدادات الافتراضية';
+    document.getElementById('resetDefaultsBtn')?.addEventListener('click', () => {
       state = deepClone(DEFAULT_STATE);
-      resetOfferForm();
-      syncAllViews();
-      showToast('تمت استعادة الباقات والعروض الافتراضية');
+      saveState();
+      syncSiteSettingsToCloud();
+      applyLanguage('ar');
+      showToast('تمت استعادة الإعدادات الافتراضية');
     });
+
+    // Modals close
+    document.getElementById('closeInvoiceBtn')?.addEventListener('click', () => document.getElementById('invoiceModal')?.classList.add('hidden'));
+    document.getElementById('closeInvoiceBtn2')?.addEventListener('click', () => document.getElementById('invoiceModal')?.classList.add('hidden'));
+    document.getElementById('printInvoiceBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('closeIosModalBtn')?.addEventListener('click', () => document.getElementById('iosInstallModal')?.classList.add('hidden'));
+
+    // Header scroll polish
+    window.addEventListener('scroll', () => {
+      document.getElementById('siteHeader')?.classList.toggle('scrolled', window.scrollY > 24);
+    }, { passive: true });
   }
 
   // ---------- Init ----------
   function init() {
-    syncAllViews();
+    applyLanguage(currentLang);
+    renderDubaiZones();
     bindEvents();
-    initFirebaseAuthListener();
-    const hash = (window.location.hash || '').toLowerCase();
-    if (hash === '#admin' || hash === '#dashboard') {
-      switchView('dashboard', null, 'bookings');
+    initPwa();
+    initChatbot();
+    initAuth();
+    subscribeAllData();
+
+    // Dynamic canonical & og:url for clean social share cards
+    try {
+      const pageUrl = window.location.origin + window.location.pathname;
+      const setMeta = (selector, attr, val, createTag) => {
+        let el = document.querySelector(selector);
+        if (!el && createTag) {
+          el = createTag();
+          document.head.appendChild(el);
+        }
+        if (el) el.setAttribute(attr, val);
+      };
+      setMeta('link[rel="canonical"]', 'href', pageUrl, () => {
+        const l = document.createElement('link');
+        l.rel = 'canonical';
+        return l;
+      });
+      setMeta('meta[property="og:url"]', 'content', pageUrl, () => {
+        const m = document.createElement('meta');
+        m.setAttribute('property', 'og:url');
+        return m;
+      });
+    } catch {}
+
+    // Sync contact links
+    syncContactLinks();
+
+    // Check URL ?track=ID
+    const params = new URLSearchParams(location.search);
+    const trackId = params.get('track');
+    if (trackId) {
+      document.getElementById('trackIdInput').value = trackId;
+      switchView('main', 'track');
+      lookupOrderForTracking(trackId);
+    } else if (location.hash === '#admin') {
+      switchView('dashboard');
+    } else if (location.hash === '#worker') {
+      switchView('worker');
+    } else if (location.hash === '#account') {
+      switchView('account');
+    } else if (!sessionStorage.getItem(WELCOME_SEEN_KEY)) {
+      setTimeout(() => {
+        if (!currentUser && !sessionStorage.getItem(WELCOME_SEEN_KEY)) {
+          document.getElementById('welcomeModal')?.classList.remove('hidden');
+        }
+      }, 600);
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

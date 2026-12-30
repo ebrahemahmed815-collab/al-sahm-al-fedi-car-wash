@@ -1,0 +1,19 @@
+{
+  "name": "al-sahm-al-fedi-car-wash",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "السهم الفضي لغسيل السيارات في المواقف — دبي (AL SAHM AL FEDI PARKING CAR WASHING)",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "echo 'Static site build complete'",
+    "lint": "node --check server.js && node --check app.js && node --check sw.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
