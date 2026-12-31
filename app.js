@@ -249,7 +249,7 @@ try {
         badge: 'تلقائي',
         credits: 0,
         description: 'يُطبق الخصم تلقائياً داخل نموذج الحجز: 10% لسيارتين و15% لـ 3 سيارات فأكثر.',
-        features: ['فواتير ضريبية مبسطة للشركات', 'جدولة أسبوعية ثابتة', 'توثيق صور قبل/بعد لكل مركبة'],
+        features: ['فواتير ضريبية مبسطة للشركات', 'جدولة أسبوعية ثابتة', 'متابعة فورية لكل مركبة'],
         active: true
       }
     ],
@@ -282,13 +282,13 @@ try {
       offline_banner: 'وضع عدم الاتصال (المواقف السفلية) — يتم حفظ الحجوزات محلياً ومزامنتها فور عودة الشبكة.',
       sync_now: 'مزامنة الآن',
       hero_title: 'خدمات غسيل وتلميع السيارات في المواقف بدبي أينما كنت',
-      hero_subtitle: 'عناية احترافية فاخرة تصل إلى موقف سيارتك في الأبراج والمكاتب والمنازل بجميع مناطق دبي، مع تتبع حي من 5 مراحل، توقيع رقمي، توثيق قبل وبعد، وفاتورة ضريبية معتمدة.',
-      trust_1_t: 'رخصة تجارية رسمية',
-      dubai_lic: 'رخصة دبي:',
+      hero_subtitle: 'عناية احترافية فاخرة تصل إلى موقف سيارتك في الأبراج والمكاتب والمنازل بجميع مناطق دبي، مع تتبع حي من 5 مراحل وفاتورة ضريبية معتمدة.',
+      trust_1_t: 'رخصة مهنية رسمية',
+      dubai_lic: 'License No:',
       trust_2_t: 'تغطية كافة مواقف دبي',
       trust_2_d: 'يعمل حتى في المواقف السفلية بلا شبكة',
-      trust_3_t: 'توثيق قانوني كامل',
-      trust_3_d: 'صور قبل/بعد، توقيع رقمي وفاتورة QR',
+      trust_3_t: 'فاتورة ضريبية معتمدة',
+      trust_3_d: 'تتبع حي من 5 مراحل وفاتورة QR فورية',
       apply_recommended: 'اختر الباقة المقترحة',
       finder_kicker: 'مساعد الاختيار الذكي',
       finder_title: 'اختر الباقة الأنسب خلال 5 ثوانٍ',
@@ -314,7 +314,7 @@ try {
       filter_seasonal: 'عروض موسمية',
       filter_promo: 'أساطيل وترويج',
       booking_kicker: 'الحجز الفوري الذكي',
-      booking_title: 'احجز الآن مع GPS ومسح اللوحة والتوقيع الرقمي',
+      booking_title: 'احجز الآن مع GPS ومسح اللوحة الفوري',
       booking_sub: 'يدعم العمل بلا إنترنت في المواقف السفلية، الإدخال الصوتي، كوبونات الخصم، تحويل Mbank، وحفظ الموعد في تقويم هاتفك.',
       quick_fill_label: 'بيانات سيارتك المحفوظة:',
       load_profile: 'تعبئة تلقائية',
@@ -350,11 +350,8 @@ try {
       mbank_title: 'بنك المارية المحلي (Al Maryah Community Bank — Mbank)',
       copy_iban: 'نسخ الآيبان',
       send_receipt: 'إرسال الإيصال للواتساب',
-      f_before_photo: 'صورة السيارة قبل الغسيل (اختياري — للتوثيق)',
+      f_before_photo: 'صورة السيارة قبل الغسيل (اختياري)',
       pick_photo: 'التقاط / اختيار صورة',
-      f_signature: 'التوقيع الرقمي للعميل عند الاستلام',
-      clear_sig: 'مسح التوقيع',
-      sig_hint: 'وقّع بإصبعك أو بالفأرة داخل المربع لحفظ التوثيق القانوني مع الطلب والفاتورة.',
       btn_confirm_booking: 'تأكيد الحجز وحفظ الفاتورة وإرسال واتساب',
       copy_msg: 'نسخ الرسالة',
       add_calendar: 'إضافة لتقويم الهاتف (.ics)',
@@ -369,15 +366,13 @@ try {
       copy_details: 'نسخ تفاصيل الحجز',
       track_kicker: 'التتبع المباشر',
       track_title: 'تتبع حالة غسيل سيارتك لحظة بلحظة (5 مراحل)',
-      track_sub: 'أدخل رقم الطلب أو المرجع لمشاهدة المرحلة الحالية، صور قبل وبعد، الفاتورة الضريبية، وتقييم الخدمة.',
+      track_sub: 'أدخل رقم الطلب أو المرجع لمشاهدة المرحلة الحالية، الفاتورة الضريبية، وتقييم الخدمة.',
       track_btn: 'تتبع الآن',
       track_hint: 'بعد إرسال الحجز ستحصل على رابط تتبع مباشر مثل: ?track=ORDER_ID',
       why_kicker: 'لماذا السهم الفضي؟',
-      why_title: 'جودة صالات العرض مع توثيق احترافي كامل',
+      why_title: 'جودة صالات العرض أينما كان موقف سيارتك',
       vis_cap_1: 'تنظيف وتعطير داخلي فاخر',
       vis_cap_2: 'آمن 100% على الطلاء',
-      feat_1_t: 'توثيق قانوني قبل وبعد الغسيل',
-      feat_1_d: 'صور مضغوطة وتوقيع رقمي وفاتورة ضريبية مبسطة برمز QR لحفظ حقوق العميل والشركة.',
       feat_2_t: 'عمل متواصل حتى في المواقف السفلية',
       feat_2_d: 'تطبيق PWA متكامل يعمل بلا إنترنت في الطوابق السفلية ويزامن البيانات تلقائياً عند عودة الشبكة.',
       feat_3_t: 'مرونة الدفع والاشتراكات',
@@ -496,13 +491,13 @@ try {
       offline_banner: 'Offline Mode (Basement Parking) — Bookings are saved locally and auto-synced when online.',
       sync_now: 'Sync Now',
       hero_title: 'Luxury Parking Car Wash & Detailing Anywhere in Dubai',
-      hero_subtitle: 'Showroom-level care delivered to your tower, office, or home parking slot across Dubai with 5-stage live tracking, digital signature, before/after photos, and QR tax invoicing.',
+      hero_subtitle: 'Showroom-level care delivered to your tower, office, or home parking slot across Dubai with 5-stage live tracking and a certified tax invoice.',
       trust_1_t: 'Official Dubai License',
-      dubai_lic: 'License:',
+      dubai_lic: 'License No:',
       trust_2_t: 'All Dubai Parkings',
       trust_2_d: 'Works offline in basement parkings',
-      trust_3_t: 'Legal Documentation',
-      trust_3_d: 'Before/After photos, signature & QR invoice',
+      trust_3_t: 'Certified Tax Invoice',
+      trust_3_d: '5-stage live tracking & instant QR invoice',
       apply_recommended: 'Select Recommended',
       finder_kicker: 'Smart Selector',
       finder_title: 'Find your best package in 5 seconds',
@@ -528,7 +523,7 @@ try {
       filter_seasonal: 'Seasonal',
       filter_promo: 'Fleets & Promo',
       booking_kicker: 'Smart Instant Booking',
-      booking_title: 'Book with GPS, Plate OCR & Digital Signature',
+      booking_title: 'Book with GPS & Instant Plate OCR',
       booking_sub: 'Offline-ready for basements, voice input, coupons, Mbank transfer, and .ics calendar download.',
       quick_fill_label: 'Saved Vehicle Profile:',
       load_profile: 'Auto-Fill',
@@ -566,9 +561,6 @@ try {
       send_receipt: 'Send Receipt on WhatsApp',
       f_before_photo: 'Before Wash Photo (Optional)',
       pick_photo: 'Take / Choose Photo',
-      f_signature: 'Customer Digital Signature',
-      clear_sig: 'Clear',
-      sig_hint: 'Sign with finger or mouse to attach legal sign-off to your order and invoice.',
       btn_confirm_booking: 'Confirm Booking, Save Invoice & WhatsApp',
       copy_msg: 'Copy Message',
       add_calendar: 'Add to Calendar (.ics)',
@@ -583,15 +575,13 @@ try {
       copy_details: 'Copy Booking Details',
       track_kicker: 'Live Tracking',
       track_title: 'Track Your Wash Live (5 Stages)',
-      track_sub: 'Enter your Order ID to view progress, before/after photos, tax invoice, and rate the service.',
+      track_sub: 'Enter your Order ID to view progress, tax invoice, and rate the service.',
       track_btn: 'Track Now',
       track_hint: 'After booking you receive a live link like: ?track=ORDER_ID',
       why_kicker: 'Why Al Sahm Al Fedi?',
-      why_title: 'Showroom Quality with Full Documentation',
+      why_title: 'Showroom Quality Wherever You Park',
       vis_cap_1: 'Luxury interior care & scent',
       vis_cap_2: '100% paint safe',
-      feat_1_t: 'Before & After Legal Proof',
-      feat_1_d: 'Compressed photos, digital signature, and simplified QR tax invoice.',
       feat_2_t: 'Basement Offline Ready',
       feat_2_d: 'Enterprise PWA caches locally and syncs automatically once back online.',
       feat_3_t: 'Flexible Payments',
@@ -703,7 +693,6 @@ try {
   let pendingDeleteExpenseId = null;
   let appliedCoupon = null;
   let beforePhotoDataUrl = '';
-  let sigHasInk = false;
   let lastSavedBooking = null;
   let lastB2bQuote = null;
   let deferredInstallPrompt = null;
@@ -1548,7 +1537,7 @@ try {
       notes ? `ملاحظات: ${notes}` : '',
       refId ? `التتبع الحي: ${location.origin}${location.pathname}?track=${refId}` : '',
       '————————————',
-      `السهم الفضي — دبي | رخصة ${OFFICIAL_LICENSE}`
+      `AL SAHM AL FEDI PARKING CAR WASHING | License No: ${OFFICIAL_LICENSE}`
     ].filter(Boolean);
     return lines.join('\n');
   }
@@ -1714,57 +1703,6 @@ try {
     }
   }
 
-  // ---------- HTML5 Canvas Digital Signature ----------
-  function initSignaturePad(canvasId) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return { clear: () => {}, getDataUrl: () => '' };
-    const ctx = canvas.getContext('2d');
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    let drawing = false;
-
-    const getPos = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const pt = e.touches ? e.touches[0] : e;
-      return {
-        x: (pt.clientX - rect.left) * (canvas.width / rect.width),
-        y: (pt.clientY - rect.top) * (canvas.height / rect.height)
-      };
-    };
-
-    const start = (e) => {
-      drawing = true;
-      sigHasInk = true;
-      const p = getPos(e);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      if (e.cancelable) e.preventDefault();
-    };
-    const move = (e) => {
-      if (!drawing) return;
-      const p = getPos(e);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      if (e.cancelable) e.preventDefault();
-    };
-    const end = () => { drawing = false; };
-
-    canvas.addEventListener('mousedown', start);
-    canvas.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', end);
-    canvas.addEventListener('touchstart', start, { passive: false });
-    canvas.addEventListener('touchmove', move, { passive: false });
-    canvas.addEventListener('touchend', end);
-
-    return {
-      clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); sigHasInk = false; },
-      getDataUrl: () => (sigHasInk ? canvas.toDataURL('image/png') : '')
-    };
-  }
-  let customerSigPad = null;
-
   // ---------- .ics Calendar Download ----------
   function downloadIcsFile(booking) {
     const startMs = booking?.scheduledAt ? Date.parse(booking.scheduledAt) : Date.now() + 3600000;
@@ -1784,7 +1722,7 @@ try {
       `DTEND:${fmt(end)}`,
       `SUMMARY:${title}`,
       `LOCATION:${loc}`,
-      `DESCRIPTION:Al Sahm Al Fedi Car Wash — Lic ${OFFICIAL_LICENSE}`,
+      `DESCRIPTION:AL SAHM AL FEDI PARKING CAR WASHING | License No: ${OFFICIAL_LICENSE}`,
       'BEGIN:VALARM',
       'TRIGGER:-PT30M',
       'ACTION:DISPLAY',
@@ -1944,7 +1882,6 @@ try {
       notes: document.getElementById('bookNotes')?.value.trim() || '',
       beforePhoto: beforePhotoDataUrl || '',
       afterPhoto: '',
-      signatureDataUrl: customerSigPad ? customerSigPad.getDataUrl() : '',
       assignedWorkerEmail: '',
       assignedWorkerName: '',
       rating: 0,
@@ -2031,7 +1968,6 @@ try {
     const vat = Number(b.vatAmount ?? Math.round(((total * 5) / 105) * 100) / 100);
     const net = Math.round((total - vat) * 100) / 100;
     const trackUrl = `${location.origin}${location.pathname}?track=${b.id || ''}`;
-    const sigSrc = safeUrl(b.signatureDataUrl);
 
     content.innerHTML = `
       <div class="invoice-sheet">
@@ -2040,8 +1976,7 @@ try {
             <img src="assets/logo.png" alt="Logo" />
             <div>
               <h2 style="margin:0;font-size:1.18rem;">السهم الفضي لغسيل السيارات في المواقف</h2>
-              <div style="font-size:0.78rem;color:#4b5563;">AL SAHM AL FEDI PARKING CAR WASHING · DUBAI</div>
-              <div style="font-size:0.8rem;font-weight:700;color:#92400e;">${isAr() ? 'رخصة تجارية رقم' : 'Commercial License'}: ${OFFICIAL_LICENSE}</div>
+              <div style="font-size:0.78rem;font-weight:700;color:#4b5563;direction:ltr;text-align:right;">AL SAHM AL FEDI PARKING CAR WASHING | License No: ${OFFICIAL_LICENSE}</div>
             </div>
           </div>
           <div style="text-align:left;">
@@ -2075,10 +2010,6 @@ try {
         </table>
 
         <div class="invoice-foot-grid">
-          <div>
-            <div style="font-size:0.78rem;color:#6b7280;margin-bottom:6px;">${isAr() ? 'التوقيع الرقمي للعميل:' : 'Customer Digital Signature:'}</div>
-            ${sigSrc ? `<img class="invoice-sig-img" src="${sigSrc}" alt="Signature" />` : `<div style="font-size:0.78rem;color:#9ca3af;">—</div>`}
-          </div>
           <div style="text-align:center;">
             <div class="invoice-qr" id="invoiceQrBox"></div>
             <div style="font-size:0.72rem;color:#6b7280;margin-top:4px;">${isAr() ? 'امسح للتتبع الحي' : 'Scan to track live'}</div>
@@ -2385,7 +2316,7 @@ try {
         try {
           const dataUrl = await compressImageFile(file, 640, 0.62);
           await updateBookingField(id, { [field]: dataUrl });
-          showToast(isAr() ? 'تم حفظ صورة التوثيق بنجاح!' : 'Photo uploaded!');
+          showToast(isAr() ? 'تم حفظ الصورة بنجاح!' : 'Photo uploaded!');
         } catch {
           showToast(isAr() ? 'تعذر ضغط الصورة.' : 'Photo error.');
         }
@@ -3369,10 +3300,6 @@ try {
       }
     });
 
-    // Signature
-    customerSigPad = initSignaturePad('customerSigCanvas');
-    document.getElementById('clearSigBtn')?.addEventListener('click', () => customerSigPad?.clear());
-
     // Coupon apply
     document.getElementById('applyCouponBtn')?.addEventListener('click', () => {
       const code = (document.getElementById('bookCoupon')?.value || '').trim().toUpperCase();
@@ -3698,8 +3625,7 @@ try {
                 <img src="assets/logo.png" alt="Logo" />
                 <div>
                   <h2 style="margin:0;font-size:1.12rem;">السهم الفضي لغسيل السيارات في المواقف</h2>
-                  <div style="font-size:0.78rem;color:#4b5563;">AL SAHM AL FEDI PARKING CAR WASHING · DUBAI</div>
-                  <div style="font-size:0.8rem;font-weight:700;color:#92400e;">رخصة تجارية دبي: ${OFFICIAL_LICENSE}</div>
+                  <div style="font-size:0.78rem;font-weight:700;color:#4b5563;direction:ltr;text-align:right;">AL SAHM AL FEDI PARKING CAR WASHING | License No: ${OFFICIAL_LICENSE}</div>
                 </div>
               </div>
               <div style="text-align:left;">
@@ -3718,7 +3644,7 @@ try {
                 <tr><td><strong>الإجمالي الشهري المتوقع</strong></td><td>—</td><td class="num"><strong>${totalMonthly} AED</strong></td></tr>
               </tbody>
             </table>
-            <p style="font-size:0.78rem;color:#6b7280;margin-top:8px;">صلاحية العرض: 14 يوماً · يشمل توثيق صور قبل/بعد وفواتير ضريبية مبسطة شهرياً.</p>
+            <p style="font-size:0.78rem;color:#6b7280;margin-top:8px;">صلاحية العرض: 14 يوماً · يشمل متابعة فورية وفواتير ضريبية مبسطة شهرياً.</p>
           </div>`;
         prev.classList.remove('hidden');
       }

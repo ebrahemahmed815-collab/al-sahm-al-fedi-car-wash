@@ -3241,33 +3241,6 @@ html[dir="ltr"] .chatbot-widget {
   margin-top: 8px;
 }
 
-.sig-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.signature-pad-wrap {
-  border-radius: var(--radius-sm);
-  background: #f8fafc;
-  border: 2px dashed rgba(212, 175, 55, 0.6);
-  overflow: hidden;
-  touch-action: none;
-}
-
-.signature-pad-wrap canvas {
-  display: block;
-  width: 100%;
-  height: 140px;
-  cursor: crosshair;
-}
-
-.sig-hint {
-  font-size: 0.76rem;
-  color: var(--text-muted);
-}
-
 .inline-check {
   display: flex;
   align-items: center;
@@ -3682,19 +3655,11 @@ html[dir="ltr"] .invoice-table td {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 16px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid #e5e7eb;
-}
-
-.invoice-sig-img {
-  max-width: 180px;
-  max-height: 70px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #fff;
 }
 
 .invoice-qr svg {
@@ -4262,10 +4227,6 @@ html, body {
   .addons-checks,
   .payment-options {
     grid-template-columns: 1fr !important;
-  }
-  .signature-pad-wrap canvas {
-    width: 100% !important;
-    height: 150px !important;
   }
   .modal-card,
   .modal-card-wide {
