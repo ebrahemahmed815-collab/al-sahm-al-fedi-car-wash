@@ -5370,3 +5370,361 @@ body.live-edit-mode [data-live-editable="true"]:focus {
   }
 }
 
+/* ==========================================================================
+   System Diagnostics Center (Strict Super Admin Only)
+   ========================================================================== */
+.admin-subtab-diag {
+  border-color: rgba(212, 175, 55, 0.45);
+  color: #f3d77c;
+}
+.admin-subtab-diag.active,
+.admin-subtab-diag:hover {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.16);
+  color: #fff3c4;
+}
+.diag-restore-bar {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(212, 175, 55, 0.45);
+  background: rgba(212, 175, 55, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.diag-restore-hint {
+  font-size: 0.86rem;
+  color: #cbd5e1;
+}
+.diag-header-card {
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: linear-gradient(155deg, rgba(16, 18, 24, 0.96), rgba(8, 10, 14, 0.98));
+}
+.diag-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.diag-eyebrow {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #e6c665;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+}
+.diag-title {
+  margin-bottom: 6px;
+}
+.diag-score-box {
+  min-width: 170px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(192, 198, 208, 0.25);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.diag-score-box.is-pass {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(22, 163, 74, 0.12);
+}
+.diag-score-box.is-fail {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(220, 38, 38, 0.12);
+}
+.diag-score-box.is-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(217, 119, 6, 0.12);
+}
+.diag-score-num {
+  font-size: 1.85rem;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+.diag-overall-pill {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.05);
+}
+.diag-overall-pill.is-pass {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(22, 163, 74, 0.2);
+}
+.diag-overall-pill.is-fail {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(220, 38, 38, 0.2);
+}
+.diag-overall-pill.is-running {
+  color: #fde68a;
+  border-color: rgba(212, 175, 55, 0.6);
+  background: rgba(212, 175, 55, 0.18);
+}
+.diag-last-run {
+  font-size: 0.73rem;
+  color: #94a3b8;
+}
+.diag-primary-row {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.diag-run-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 20px;
+  font-weight: 800;
+}
+.diag-run-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.diag-run-icon {
+  font-size: 0.9rem;
+}
+.diag-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+}
+.diag-toggle-wrap input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.diag-toggle-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease, border-color 0.2s ease;
+  flex-shrink: 0;
+}
+.diag-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.diag-toggle-wrap input:checked + .diag-toggle-track {
+  background: rgba(212, 175, 55, 0.45);
+  border-color: #d4af37;
+}
+.diag-toggle-wrap input:checked + .diag-toggle-track .diag-toggle-thumb {
+  transform: translateX(18px);
+  background: #fff3c4;
+}
+.diag-toggle-text {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.diag-controls-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.diag-cleanup-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(217, 119, 6, 0.12);
+  color: #fde68a;
+}
+.diag-cleanup-note.is-clean {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(22, 163, 74, 0.12);
+  color: #bbf7d0;
+}
+.diag-results-panel {
+  margin-top: 14px;
+}
+.diag-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.diag-total-time {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #d4af37;
+}
+.diag-test-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.diag-test-item {
+  border-radius: 12px;
+  border: 1px solid rgba(192, 198, 208, 0.18);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.diag-test-item.is-pass {
+  border-color: rgba(34, 197, 94, 0.48);
+  background: rgba(22, 163, 74, 0.08);
+}
+.diag-test-item.is-fail {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(220, 38, 38, 0.09);
+}
+.diag-test-item.is-running {
+  border-color: rgba(212, 175, 55, 0.72);
+  background: rgba(212, 175, 55, 0.1);
+}
+.diag-test-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.diag-test-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.diag-test-index {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #f3d77c;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.diag-test-title {
+  font-size: 0.91rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  line-height: 1.35;
+}
+.diag-test-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.diag-latency {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.diag-status-badge {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.1);
+}
+.diag-status-badge.is-pass {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(22, 163, 74, 0.22);
+}
+.diag-status-badge.is-fail {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(220, 38, 38, 0.22);
+}
+.diag-status-badge.is-running {
+  color: #fde68a;
+  border-color: rgba(212, 175, 55, 0.6);
+  background: rgba(212, 175, 55, 0.2);
+}
+.diag-test-detail {
+  font-size: 0.81rem;
+  color: #94a3b8;
+  line-height: 1.45;
+  padding-right: 36px;
+}
+.diag-error-detail {
+  font-size: 0.81rem;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-right: 36px;
+  word-break: break-word;
+}
+@media (max-width: 760px) {
+  .diag-score-box {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: right;
+  }
+  .diag-run-btn,
+  .diag-toggle-wrap {
+    width: 100%;
+    justify-content: center;
+  }
+  .diag-controls-row .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .diag-test-detail,
+  .diag-error-detail {
+    padding-right: 0;
+    margin-right: 0;
+  }
+}
+
+

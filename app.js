@@ -768,6 +768,21 @@ try {
   let driversRefreshTimer = null;
   let cachedProfile = { displayName: '', phone: '' };
   const GUEST_MODE_KEY = 'al_sahm_guest_mode_v1';
+  const DIAG_PREFS_KEY = 'al_sahm_diag_prefs_v1';
+  const DIAG_TEST_ID = 'TEST-SF-9999';
+  const DIAG_NOTE_KEY = '971500009999';
+  const DIAG_TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  let diagnosticsReport = null;
+  let diagnosticsRunning = false;
+  let diagnosticsAutoCleanup = true;
+  let diagnosticsTabHidden = false;
+  let diagnosticsLoaded = false;
+  try {
+    const savedDiagPrefs = JSON.parse(localStorage.getItem(DIAG_PREFS_KEY) || '{}');
+    if (typeof savedDiagPrefs.autoCleanup === 'boolean') diagnosticsAutoCleanup = savedDiagPrefs.autoCleanup;
+    if (typeof savedDiagPrefs.tabHidden === 'boolean') diagnosticsTabHidden = savedDiagPrefs.tabHidden;
+  } catch { /* ignore */ }
 
   // Auth & Firestore Data
   let currentUser = null;
@@ -2855,10 +2870,16 @@ try {
   }
 
   // ---------- Admin Dashboard (Super Admin & Granular Sub-Admins) ----------
-  const ALL_ADMIN_TABS = ['bookings', 'offers', 'subs', 'company', 'workers', 'accounting', 'bi'];
+  const ALL_ADMIN_TABS = ['bookings', 'offers', 'subs', 'company', 'workers', 'accounting', 'bi', 'diagnostics'];
+
+  function isStrictSuperAdmin() {
+    return userRole === 'super_admin' && (currentUser?.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  }
 
   function applyAdminTabPermissions() {
+    const strictSuper = isStrictSuperAdmin();
     const allowedTabs = ALL_ADMIN_TABS.filter((k) => {
+      if (k === 'diagnostics') return strictSuper && !diagnosticsTabHidden;
       if (k === 'company') return hasAdminPerm('settings');
       if (k === 'offers') return hasAdminPerm('offers');
       return hasAdminPerm(k);
@@ -2868,6 +2889,7 @@ try {
       btn.classList.toggle('hidden', !allowedTabs.includes(k));
     });
     document.getElementById('subAdminsPanel')?.classList.toggle('hidden', userRole !== 'super_admin');
+    document.getElementById('restoreDiagnosticsTabWrap')?.classList.toggle('hidden', !(strictSuper && diagnosticsTabHidden));
     document.getElementById('quickSettingsForm')?.classList.toggle('hidden', !hasAdminPerm('settings'));
     document.getElementById('corePricesPanel')?.classList.toggle('hidden', !hasAdminPerm('offers'));
     document.getElementById('dashOfferFormCard')?.classList.toggle('hidden', !hasAdminPerm('offers'));
@@ -2893,6 +2915,544 @@ try {
     else if (activeAdminTab === 'workers') renderAdminWorkers();
     else if (activeAdminTab === 'accounting') renderAdminAccounting();
     else if (activeAdminTab === 'bi') renderAdminBi();
+    else if (activeAdminTab === 'diagnostics') renderDiagnosticsTab();
+  }
+
+  // ---------- System Diagnostics Center (Strict Super Admin Only) ----------
+  const DIAGNOSTIC_DEFINITIONS = [
+    { id: 1, title: 'فحص الاتصال بقاعدة البيانات والتحقق من صلاحية Super Admin' },
+    { id: 2, title: 'فحص قراءة الباقات والإعدادات العامة (الأسعار والآيبان)' },
+    { id: 3, title: 'محاكاة إنشاء حجز تجريبي حقيقي (TEST-SF-9999)' },
+    { id: 4, title: 'فحص قراءة وتتبع الحجز وتحديث المراحل الخمس بالتتابع' },
+    { id: 5, title: 'فحص حقول رفع الصور (beforePhoto / afterPhoto)' },
+    { id: 6, title: 'فحص نظام التقييم (5 نجوم) والملاحظات بعد اكتمال الطلب' },
+    { id: 7, title: 'فحص الملاحظة الداخلية السرية والتحقق من دفع Mbank' },
+    { id: 8, title: 'فحص صلاحيات المحافظ وعروض الأسعار والمصروفات' },
+    { id: 9, title: 'فحص الكوبونات وتحديث عدّاد الاستخدام' },
+    { id: 10, title: 'فحص إذن إشعارات المتصفح ورابط واتساب الرسمي (971501541534)' }
+  ];
+
+  function saveDiagPrefsLocal() {
+    try {
+      localStorage.setItem(DIAG_PREFS_KEY, JSON.stringify({
+        autoCleanup: !!diagnosticsAutoCleanup,
+        tabHidden: !!diagnosticsTabHidden
+      }));
+    } catch { /* ignore */ }
+  }
+
+  function formatDiagTimestamp(iso) {
+    if (!iso) return 'لم يُنفذ أي فحص بعد';
+    try {
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return '—';
+      return dt.toLocaleString('ar-AE', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    } catch {
+      return iso;
+    }
+  }
+
+  function sanitizeDiagResults(results) {
+    return DIAGNOSTIC_DEFINITIONS.map((def, idx) => {
+      const r = Array.isArray(results) ? (results.find((item) => item && item.id === def.id) || results[idx]) : null;
+      if (!r) {
+        return { id: def.id, title: def.title, status: 'pending', durationMs: null, detail: '', error: '' };
+      }
+      return {
+        id: def.id,
+        title: def.title,
+        status: ['pass', 'fail', 'running', 'pending'].includes(r.status) ? r.status : 'pending',
+        durationMs: typeof r.durationMs === 'number' ? Math.max(0, Math.round(r.durationMs)) : null,
+        detail: String(r.detail || '').slice(0, 260),
+        error: String(r.error || '').slice(0, 320)
+      };
+    });
+  }
+
+  async function saveDiagnosticsReport(payload) {
+    if (!db || !isStrictSuperAdmin()) return;
+    try {
+      await setDoc(doc(db, 'settings', 'diagnostics_report'), {
+        score: typeof payload.score === 'number' ? payload.score : 0,
+        total: 10,
+        runAt: payload.runAt || '',
+        totalDurationMs: typeof payload.totalDurationMs === 'number' ? Math.round(payload.totalDurationMs) : 0,
+        results: sanitizeDiagResults(payload.results),
+        autoCleanup: !!diagnosticsAutoCleanup,
+        tabHidden: !!diagnosticsTabHidden,
+        leftoverTestData: !!payload.leftoverTestData
+      }, { merge: true });
+    } catch (err) {
+      console.warn('saveDiagnosticsReport warning:', err?.message || err);
+    }
+  }
+
+  async function loadDiagnosticsReport() {
+    if (!db || !isStrictSuperAdmin()) return;
+    try {
+      const snap = await getDoc(doc(db, 'settings', 'diagnostics_report'));
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        if (typeof d.autoCleanup === 'boolean') diagnosticsAutoCleanup = d.autoCleanup;
+        if (typeof d.tabHidden === 'boolean') diagnosticsTabHidden = d.tabHidden;
+        saveDiagPrefsLocal();
+        if (Array.isArray(d.results) && d.results.length) {
+          diagnosticsReport = {
+            score: Number(d.score) || 0,
+            total: 10,
+            runAt: d.runAt || '',
+            totalDurationMs: Number(d.totalDurationMs) || 0,
+            results: sanitizeDiagResults(d.results),
+            leftoverTestData: !!d.leftoverTestData
+          };
+        } else {
+          diagnosticsReport = null;
+        }
+      }
+      diagnosticsLoaded = true;
+      applyAdminTabPermissions();
+      if (activeAdminTab === 'diagnostics') {
+        if (diagnosticsTabHidden) setAdminTab('bookings');
+        else renderDiagnosticsTab();
+      }
+    } catch (err) {
+      console.warn('loadDiagnosticsReport warning:', err?.message || err);
+    }
+  }
+
+  function renderDiagnosticsTab() {
+    const scoreBadge = document.getElementById('diagScoreBadge');
+    const scoreBox = document.getElementById('diagScoreBox');
+    const statusPill = document.getElementById('diagOverallStatus');
+    const lastRunEl = document.getElementById('diagLastRun');
+    const totalTimeEl = document.getElementById('diagTotalTime');
+    const listEl = document.getElementById('diagResultsList');
+    const toggleEl = document.getElementById('diagAutoCleanupToggle');
+    const runBtn = document.getElementById('runDiagnosticsBtn');
+    const runBtnLabel = document.getElementById('runDiagnosticsBtnLabel');
+    const cleanupNotice = document.getElementById('diagCleanupNotice');
+    if (!listEl) return;
+
+    if (toggleEl) toggleEl.checked = !!diagnosticsAutoCleanup;
+    if (runBtn) runBtn.disabled = !!diagnosticsRunning;
+    if (runBtnLabel) {
+      runBtnLabel.textContent = diagnosticsRunning
+        ? 'جاري تنفيذ الفحص الشامل (10 اختبارات)...'
+        : 'بدء الفحص الشامل للمنظومة (Run 10-Point Diagnostic)';
+    }
+
+    const results = diagnosticsReport ? sanitizeDiagResults(diagnosticsReport.results) : sanitizeDiagResults([]);
+    const passedCount = results.filter((r) => r.status === 'pass').length;
+    const failedCount = results.filter((r) => r.status === 'fail').length;
+    const hasRun = !!diagnosticsReport && !!diagnosticsReport.runAt;
+
+    if (scoreBadge) scoreBadge.textContent = `${passedCount} / 10`;
+    if (lastRunEl) lastRunEl.textContent = hasRun ? formatDiagTimestamp(diagnosticsReport.runAt) : 'لم يُنفذ أي فحص بعد';
+    if (totalTimeEl) {
+      totalTimeEl.textContent = diagnosticsReport?.totalDurationMs
+        ? `الزمن الإجمالي: ${Math.round(diagnosticsReport.totalDurationMs)} ms`
+        : '—';
+    }
+
+    if (scoreBox && statusPill) {
+      scoreBox.classList.remove('is-pass', 'is-fail', 'is-warn');
+      statusPill.classList.remove('is-pass', 'is-fail', 'is-running', 'is-idle');
+      if (diagnosticsRunning) {
+        scoreBox.classList.add('is-warn');
+        statusPill.classList.add('is-running');
+        statusPill.textContent = 'جاري الفحص...';
+      } else if (!hasRun && passedCount === 0 && failedCount === 0) {
+        statusPill.classList.add('is-idle');
+        statusPill.textContent = 'بانتظار التشغيل';
+      } else if (failedCount === 0 && passedCount === 10) {
+        scoreBox.classList.add('is-pass');
+        statusPill.classList.add('is-pass');
+        statusPill.textContent = 'المنظومة سليمة 100%';
+      } else {
+        scoreBox.classList.add('is-fail');
+        statusPill.classList.add('is-fail');
+        statusPill.textContent = `تم رصد ${failedCount} أخطاء`;
+      }
+    }
+
+    if (cleanupNotice) {
+      if (diagnosticsReport?.leftoverTestData) {
+        cleanupNotice.classList.remove('hidden', 'is-clean');
+        cleanupNotice.textContent = 'ملاحظة: التنظيف التلقائي معطّل — السجل التجريبي TEST-SF-9999 محفوظ حالياً في قاعدة البيانات ويمكنك حذفه بزر "مسح بيانات الاختبار يدوياً".';
+      } else if (hasRun && !diagnosticsRunning) {
+        cleanupNotice.classList.remove('hidden');
+        cleanupNotice.classList.add('is-clean');
+        cleanupNotice.textContent = 'تم تنظيف كافة بيانات الاختبار بنجاح من قاعدة البيانات.';
+      } else {
+        cleanupNotice.classList.add('hidden');
+      }
+    }
+
+    listEl.innerHTML = results.map((r) => {
+      const cls = r.status === 'pass' ? 'is-pass' : r.status === 'fail' ? 'is-fail' : r.status === 'running' ? 'is-running' : 'is-pending';
+      const badgeText = r.status === 'pass' ? 'ناجح' : r.status === 'fail' ? 'فاشل' : r.status === 'running' ? 'جاري الفحص...' : 'لم يُنفذ';
+      const latencyHtml = typeof r.durationMs === 'number' ? `<span class="diag-latency num ltr">${r.durationMs} ms</span>` : '';
+      const detailHtml = r.detail ? `<div class="diag-test-detail">${escapeHtml(r.detail)}</div>` : '';
+      const errHtml = r.error ? `<div class="diag-error-detail">سبب الخطأ: ${escapeHtml(r.error)}</div>` : '';
+      return `
+        <div class="diag-test-item ${cls}">
+          <div class="diag-test-top">
+            <div class="diag-test-title-wrap">
+              <span class="diag-test-index num">${r.id}</span>
+              <span class="diag-test-title">${escapeHtml(r.title)}</span>
+            </div>
+            <div class="diag-test-meta">
+              ${latencyHtml}
+              <span class="diag-status-badge ${cls}">${badgeText}</span>
+            </div>
+          </div>
+          ${detailHtml}
+          ${errHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function deleteDiagnosticsTestData(silent = false) {
+    if (!db || !isStrictSuperAdmin()) return { deleted: 0, errors: [] };
+    const targets = [
+      ['bookings', DIAG_TEST_ID],
+      ['customer_notes', DIAG_NOTE_KEY],
+      ['expenses', DIAG_TEST_ID],
+      ['coupons', DIAG_TEST_ID]
+    ];
+    let deleted = 0;
+    const errors = [];
+    for (const [colName, docId] of targets) {
+      try {
+        const ref = doc(db, colName, docId);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await deleteDoc(ref);
+          deleted += 1;
+        }
+      } catch (err) {
+        errors.push(`${colName}/${docId}: ${err?.message || err}`);
+      }
+    }
+    if (diagnosticsReport) {
+      diagnosticsReport.leftoverTestData = errors.length > 0;
+      await saveDiagnosticsReport(diagnosticsReport);
+    }
+    renderDiagnosticsTab();
+    if (!silent) {
+      if (errors.length) {
+        showToast(`تعذر حذف بعض بيانات الاختبار: ${errors[0]}`);
+      } else {
+        showToast(deleted > 0 ? `تم حذف ${deleted} مستند اختبار بنجاح.` : 'لا توجد بيانات اختبار متبقية للحذف.');
+      }
+    }
+    return { deleted, errors };
+  }
+
+  async function resetDiagnosticsReport() {
+    if (!isStrictSuperAdmin()) return;
+    diagnosticsReport = null;
+    if (db) {
+      try {
+        await setDoc(doc(db, 'settings', 'diagnostics_report'), {
+          score: 0,
+          total: 10,
+          runAt: '',
+          totalDurationMs: 0,
+          results: [],
+          autoCleanup: !!diagnosticsAutoCleanup,
+          tabHidden: !!diagnosticsTabHidden,
+          leftoverTestData: false
+        }, { merge: false });
+      } catch (err) {
+        console.warn('resetDiagnosticsReport warning:', err?.message || err);
+      }
+    }
+    renderDiagnosticsTab();
+    showToast('تم إلغاء وتصفير التقرير الحالي (0 / 10).');
+  }
+
+  async function copyDiagnosticsReport() {
+    const results = diagnosticsReport ? sanitizeDiagResults(diagnosticsReport.results) : sanitizeDiagResults([]);
+    const passed = results.filter((r) => r.status === 'pass').length;
+    const lines = [
+      '=== تقرير مركز الفحص الشامل — السهم الفضي ===',
+      `النتيجة: ${passed} / 10`,
+      `التاريخ: ${diagnosticsReport?.runAt ? formatDiagTimestamp(diagnosticsReport.runAt) : 'لم يُنفذ'}`,
+      `الزمن الإجمالي: ${diagnosticsReport?.totalDurationMs ? Math.round(diagnosticsReport.totalDurationMs) + ' ms' : '—'}`,
+      '-----------------------------------------',
+      ...results.map((r) => {
+        const st = r.status === 'pass' ? 'ناجح' : r.status === 'fail' ? 'فاشل' : 'لم يُنفذ';
+        const ms = typeof r.durationMs === 'number' ? ` (${r.durationMs} ms)` : '';
+        const extra = r.error ? ` | السبب: ${r.error}` : (r.detail ? ` | ${r.detail}` : '');
+        return `${r.id}. [${st}]${ms} ${r.title}${extra}`;
+      })
+    ];
+    const text = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('تم نسخ التقرير الكامل بنجاح.');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('تم نسخ التقرير الكامل بنجاح.');
+    }
+  }
+
+  async function runSystemDiagnostics() {
+    if (diagnosticsRunning || !isStrictSuperAdmin()) return;
+    if (!db || !currentUser) {
+      showToast('يرجى التأكد من تسجيل دخول المدير العام أولاً.');
+      return;
+    }
+
+    diagnosticsRunning = true;
+    const runStart = performance.now();
+    const runResults = DIAGNOSTIC_DEFINITIONS.map((def) => ({
+      id: def.id,
+      title: def.title,
+      status: 'pending',
+      durationMs: null,
+      detail: '',
+      error: ''
+    }));
+    diagnosticsReport = {
+      score: 0,
+      total: 10,
+      runAt: new Date().toISOString(),
+      totalDurationMs: 0,
+      results: runResults,
+      leftoverTestData: false
+    };
+    renderDiagnosticsTab();
+
+    const execStep = async (index, fn) => {
+      const item = runResults[index];
+      item.status = 'running';
+      item.error = '';
+      item.detail = '';
+      renderDiagnosticsTab();
+      const t0 = performance.now();
+      try {
+        const msg = await fn();
+        item.durationMs = Math.max(1, Math.round(performance.now() - t0));
+        item.status = 'pass';
+        item.detail = msg || 'تم التحقق بنجاح';
+      } catch (err) {
+        item.durationMs = Math.max(1, Math.round(performance.now() - t0));
+        item.status = 'fail';
+        item.error = err?.code ? `[${err.code}] ${err.message || err}` : String(err?.message || err);
+      }
+      diagnosticsReport.score = runResults.filter((r) => r.status === 'pass').length;
+      diagnosticsReport.totalDurationMs = Math.round(performance.now() - runStart);
+      renderDiagnosticsTab();
+    };
+
+    const bookingRef = doc(db, 'bookings', DIAG_TEST_ID);
+    const noteRef = doc(db, 'customer_notes', DIAG_NOTE_KEY);
+    const expenseRef = doc(db, 'expenses', DIAG_TEST_ID);
+    const couponRef = doc(db, 'coupons', DIAG_TEST_ID);
+
+    // Test 1: DB Connection & Super Admin verification
+    await execStep(0, async () => {
+      const email = (currentUser?.email || '').toLowerCase();
+      if (email !== SUPER_ADMIN_EMAIL.toLowerCase()) {
+        throw new Error(`البريد الحالي (${email}) لا يطابق المشرف الأعلى.`);
+      }
+      const pingSnap = await getDoc(doc(db, 'settings', 'site'));
+      return `متصل بـ Firestore ومؤكد بصلاحية Super Admin (${pingSnap.exists() ? 'مستند الإعدادات موجود' : 'تم الاتصال'})`;
+    });
+
+    // Test 2: Public Packages & Settings (prices & IBAN)
+    await execStep(1, async () => {
+      const snap = await getDoc(doc(db, 'settings', 'site'));
+      if (!snap.exists()) throw new Error('المستند settings/site غير موجود في Firestore.');
+      const d = snap.data() || {};
+      const pkgs = Array.isArray(d.corePackages) ? d.corePackages : [];
+      if (!pkgs.length) throw new Error('قائمة الباقات corePackages فارغة.');
+      const iban = String(d.mbankIban || '').trim();
+      if (!iban) throw new Error('حقل الآيبان mbankIban غير مضبوط.');
+      return `تمت قراءة ${pkgs.length} باقات فعالة والآيبان (${iban.slice(0, 6)}...${iban.slice(-4)}).`;
+    });
+
+    // Test 3: Create real test booking TEST-SF-9999
+    await execStep(2, async () => {
+      const existing = await getDoc(bookingRef);
+      if (existing.exists()) await deleteDoc(bookingRef);
+      await setDoc(bookingRef, {
+        orderId: DIAG_TEST_ID,
+        customerName: 'فحص المنظومة التجريبي',
+        phone: '0500009999',
+        plateNumber: 'TEST 9999',
+        location: 'Dubai Diagnostics Test Site',
+        tower: 'اختبار آلي',
+        slot: 'T1',
+        notes: 'سجل اختبار مؤقت من مركز الفحص الشامل',
+        vehicleType: 'Sedan',
+        vehicleColor: 'Black',
+        packageName: 'غسيل تجريبي للفحص',
+        totalAmount: 1,
+        carCount: 1,
+        status: 'جديد',
+        isPaid: false,
+        mbankVerified: false,
+        assignedWorkerEmail: '',
+        rating: 0,
+        customerEmail: (currentUser.email || '').toLowerCase(),
+        customerUid: currentUser.uid || '',
+        isDiagnosticTest: true,
+        createdAt: serverTimestamp()
+      });
+      const verifySnap = await getDoc(bookingRef);
+      if (!verifySnap.exists()) throw new Error('تعذر تأكيد إنشاء bookings/TEST-SF-9999.');
+      return 'تم إنشاء bookings/TEST-SF-9999 بكافة الحقول المعتمدة في قواعد الحماية.';
+    });
+
+    // Test 4: Read/track & sequential stage updates
+    await execStep(3, async () => {
+      const stages = ['مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل'];
+      for (const st of stages) {
+        await updateDoc(bookingRef, { status: st, updatedAt: serverTimestamp(), updatedBy: currentUser.email || '' });
+      }
+      const snap = await getDoc(bookingRef);
+      if (!snap.exists() || snap.data()?.status !== 'مكتمل') {
+        throw new Error(`الحالة النهائية غير متوقعة: ${snap.data()?.status || 'مفقود'}`);
+      }
+      return 'تم التحديث المتتابع بنجاح: مؤكد ← في الطريق ← قيد التنفيذ ← مكتمل.';
+    });
+
+    // Test 5: Photo upload fields check (beforePhoto / afterPhoto)
+    await execStep(4, async () => {
+      await updateDoc(bookingRef, { beforePhoto: DIAG_TINY_PNG, afterPhoto: DIAG_TINY_PNG });
+      const snap = await getDoc(bookingRef);
+      const d = snap.data() || {};
+      if (d.beforePhoto !== DIAG_TINY_PNG || d.afterPhoto !== DIAG_TINY_PNG) {
+        throw new Error('لم تتطابق بيانات beforePhoto / afterPhoto بعد الحفظ.');
+      }
+      return 'تم حفظ واسترجاع حقول الصور (1x1 PNG) بنجاح.';
+    });
+
+    // Test 6: 5-star rating & review feedback
+    await execStep(5, async () => {
+      await updateDoc(bookingRef, {
+        rating: 5,
+        feedbackType: 'review',
+        reviewText: 'تقييم اختبار تلقائي — مركز الفحص الشامل',
+        feedbackAt: serverTimestamp()
+      });
+      const snap = await getDoc(bookingRef);
+      const d = snap.data() || {};
+      if (Number(d.rating) !== 5 || d.feedbackType !== 'review') {
+        throw new Error('فشل التحقق من حفظ التقييم 5 نجوم ونوع الملاحظة.');
+      }
+      return 'تم تسجيل واسترجاع التقييم (5 نجوم / review) بعد اكتمال الطلب.';
+    });
+
+    // Test 7: Secret customer note & Mbank payment confirmation
+    await execStep(6, async () => {
+      await setDoc(noteRef, {
+        note: 'ملاحظة داخلية تجريبية من مركز الفحص',
+        phoneKey: DIAG_NOTE_KEY,
+        isDiagnosticTest: true,
+        updatedAt: serverTimestamp(),
+        updatedBy: currentUser.email || ''
+      }, { merge: true });
+      const noteSnap = await getDoc(noteRef);
+      if (!noteSnap.exists()) throw new Error('تعذر قراءة customer_notes/971500009999.');
+      await updateDoc(bookingRef, {
+        mbankVerified: true,
+        isPaid: true,
+        paidAt: serverTimestamp()
+      });
+      const bSnap = await getDoc(bookingRef);
+      if (!bSnap.data()?.mbankVerified || !bSnap.data()?.isPaid) {
+        throw new Error('فشل تأكيد دفع Mbank على الحجز التجريبي.');
+      }
+      return 'تم حفظ الملاحظة السرية وتأكيد دفع Mbank (isPaid & mbankVerified).';
+    });
+
+    // Test 8: Permissions on wallets, quotes, and expenses
+    await execStep(7, async () => {
+      const [walSnap, qtSnap, expSnap] = await Promise.all([
+        getDocs(collection(db, 'wallets')),
+        getDocs(collection(db, 'quotes')),
+        getDocs(collection(db, 'expenses'))
+      ]);
+      await setDoc(expenseRef, {
+        title: 'مصروف اختبار تلقائي',
+        amount: 1,
+        category: 'فحص المنظومة',
+        date: new Date().toISOString().slice(0, 10),
+        isDiagnosticTest: true,
+        createdAt: serverTimestamp()
+      });
+      const verifyExp = await getDoc(expenseRef);
+      if (!verifyExp.exists()) throw new Error('تعذر التحقق من كتابة expenses/TEST-SF-9999.');
+      return `صلاحيات القراءة/الكتابة سليمة (محافظ: ${walSnap.size} | عروض: ${qtSnap.size} | مصروفات: ${expSnap.size}).`;
+    });
+
+    // Test 9: Coupons read + round-trip usedCount update
+    await execStep(8, async () => {
+      const cSnap = await getDocs(collection(db, 'coupons'));
+      await setDoc(couponRef, {
+        code: 'TESTSF9999',
+        discountPct: 1,
+        active: false,
+        usedCount: 0,
+        isDiagnosticTest: true,
+        createdAt: serverTimestamp()
+      });
+      await updateDoc(couponRef, { usedCount: 1 });
+      const verifyCpn = await getDoc(couponRef);
+      if (Number(verifyCpn.data()?.usedCount) !== 1) {
+        throw new Error('فشل تحديث عدّاد usedCount على كوبون الاختبار.');
+      }
+      return `تمت قراءة (${cSnap.size}) كوبون وتجربة تحديث usedCount بنجاح.`;
+    });
+
+    // Test 10: Notification permission & official WhatsApp link
+    await execStep(9, async () => {
+      const notifPerm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+      const cleanWa = sanitizePhone(state.whatsappNumber);
+      const expectedWa = '971501541534';
+      if (cleanWa !== expectedWa) {
+        throw new Error(`رقم الواتساب الحالي (${cleanWa}) لا يطابق الرقم الرسمي (${expectedWa}).`);
+      }
+      const waLink = `https://wa.me/${cleanWa}`;
+      const permLabel = notifPerm === 'granted' ? 'مفعّل' : notifPerm === 'default' ? 'جاهز (لم يُطلب بعد)' : notifPerm === 'denied' ? 'مرفوض في المتصفح' : 'غير مدعوم';
+      return `إذن الإشعارات: ${permLabel} | رابط واتساب الرسمي سليم: ${waLink}`;
+    });
+
+    // Auto-cleanup if enabled
+    let leftover = true;
+    if (diagnosticsAutoCleanup) {
+      const cleanup = await deleteDiagnosticsTestData(true);
+      leftover = cleanup.errors.length > 0;
+    }
+
+    diagnosticsReport.runAt = new Date().toISOString();
+    diagnosticsReport.totalDurationMs = Math.round(performance.now() - runStart);
+    diagnosticsReport.score = runResults.filter((r) => r.status === 'pass').length;
+    diagnosticsReport.leftoverTestData = leftover;
+    diagnosticsRunning = false;
+
+    await saveDiagnosticsReport(diagnosticsReport);
+    renderDiagnosticsTab();
+    showToast(`انتهى الفحص الشامل — النتيجة: ${diagnosticsReport.score} / 10`);
   }
 
   function buildWorkerDispatchWa(b, worker) {
@@ -3879,6 +4439,7 @@ try {
       drvCard?.classList.remove('hidden');
       renderLiveDriversMonitor();
       startDriversRefreshTimer();
+      if (isStrictSuperAdmin() && !diagnosticsLoaded) loadDiagnosticsReport();
     } else {
       drvCard?.classList.add('hidden');
       stopDriversRefreshTimer();
@@ -4934,6 +5495,46 @@ try {
     document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) =>
       btn.addEventListener('click', () => setAdminTab(btn.getAttribute('data-admin-tab-btn')))
     );
+    // System Diagnostics controls (strict Super Admin only)
+    document.getElementById('runDiagnosticsBtn')?.addEventListener('click', runSystemDiagnostics);
+    document.getElementById('diagAutoCleanupToggle')?.addEventListener('change', async (e) => {
+      diagnosticsAutoCleanup = !!e.currentTarget.checked;
+      saveDiagPrefsLocal();
+      if (diagnosticsReport) await saveDiagnosticsReport(diagnosticsReport);
+      else if (db && isStrictSuperAdmin()) {
+        try {
+          await setDoc(doc(db, 'settings', 'diagnostics_report'), { autoCleanup: diagnosticsAutoCleanup }, { merge: true });
+        } catch { /* ignore */ }
+      }
+      showToast(diagnosticsAutoCleanup ? 'تم تفعيل التنظيف التلقائي بعد الفحص.' : 'تم إيقاف التنظيف التلقائي — ستبقى بيانات الاختبار للمراجعة.');
+    });
+    document.getElementById('diagDeleteTestBtn')?.addEventListener('click', () => deleteDiagnosticsTestData(false));
+    document.getElementById('diagResetBtn')?.addEventListener('click', resetDiagnosticsReport);
+    document.getElementById('diagCopyReportBtn')?.addEventListener('click', copyDiagnosticsReport);
+    document.getElementById('diagHideTabBtn')?.addEventListener('click', async () => {
+      if (!isStrictSuperAdmin()) return;
+      diagnosticsTabHidden = true;
+      saveDiagPrefsLocal();
+      if (db) {
+        try {
+          await setDoc(doc(db, 'settings', 'diagnostics_report'), { tabHidden: true }, { merge: true });
+        } catch { /* ignore */ }
+      }
+      setAdminTab('bookings');
+      showToast('تم إخفاء قسم الفحص الشامل. يمكنك إظهاره مجدداً من تبويب بيانات الشركة.');
+    });
+    document.getElementById('restoreDiagnosticsTabBtn')?.addEventListener('click', async () => {
+      if (!isStrictSuperAdmin()) return;
+      diagnosticsTabHidden = false;
+      saveDiagPrefsLocal();
+      if (db) {
+        try {
+          await setDoc(doc(db, 'settings', 'diagnostics_report'), { tabHidden: false }, { merge: true });
+        } catch { /* ignore */ }
+      }
+      setAdminTab('diagnostics');
+      showToast('تم إظهار مركز الفحص الشامل مجدداً.');
+    });
     document.getElementById('bookingsSearch')?.addEventListener('input', renderAdminBookings);
     document.getElementById('bookingsStatusFilter')?.addEventListener('change', renderAdminBookings);
     document.getElementById('refreshBookingsBtn')?.addEventListener('click', renderAdminBookings);

@@ -1068,6 +1068,7 @@
           <button type="button" class="admin-subtab" data-admin-tab-btn="workers" data-i18n="tab_workers">إدارة العمال</button>
           <button type="button" class="admin-subtab" data-admin-tab-btn="accounting" data-i18n="tab_accounting">المحاسبة والأرباح</button>
           <button type="button" class="admin-subtab" data-admin-tab-btn="bi" data-i18n="tab_bi">الذكاء والنسخ الاحتياطي</button>
+          <button type="button" class="admin-subtab admin-subtab-diag hidden" data-admin-tab-btn="diagnostics" id="adminDiagnosticsTabBtn">مركز الفحص الشامل</button>
         </div>
 
         <!-- TAB 1: Bookings -->
@@ -1241,6 +1242,10 @@
               </div>
             </form>
             <div class="dash-offer-list" id="subAdminsList" style="margin-top:16px;"></div>
+            <div class="diag-restore-bar hidden" id="restoreDiagnosticsTabWrap">
+              <span class="diag-restore-hint">قسم مركز الفحص الشامل مخفي حالياً عن القائمة العلوية.</span>
+              <button type="button" class="btn btn-silver-outline btn-sm" id="restoreDiagnosticsTabBtn">إظهار مركز الفحص الشامل (System Diagnostics)</button>
+            </div>
           </div>
         </div>
 
@@ -1396,6 +1401,52 @@
                 <button type="button" class="btn btn-danger-ghost btn-sm" id="resetDefaultsBtn">استعادة الافتراضي</button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB 8: System Diagnostics (Strict Super Admin Only: ebrahemahmed815@gmail.com) -->
+        <div id="adminTabDiagnostics" class="hidden">
+          <div class="dash-panel diag-header-card">
+            <div class="diag-header-top">
+              <div>
+                <div class="diag-eyebrow">حصرياً للمدير العام — ebrahemahmed815@gmail.com</div>
+                <h3 class="dash-panel-title diag-title">مركز الفحص الشامل (System Diagnostics)</h3>
+                <p class="dash-panel-sub">فحص حي ومتتابع من 10 نقاط على قاعدة بيانات Firebase Firestore الفعلية للتحقق من جاهزية الحجوزات، التتبع، الصلاحيات، الكوبونات، الدفع، والتنبيهات.</p>
+              </div>
+              <div class="diag-score-box" id="diagScoreBox">
+                <div class="diag-score-num num ltr" id="diagScoreBadge">0 / 10</div>
+                <div class="diag-overall-pill is-idle" id="diagOverallStatus">بانتظار التشغيل</div>
+                <div class="diag-last-run num" id="diagLastRun">لم يُنفذ أي فحص بعد</div>
+              </div>
+            </div>
+
+            <div class="diag-primary-row">
+              <button type="button" class="btn btn-gold diag-run-btn" id="runDiagnosticsBtn">
+                <span class="diag-run-icon" aria-hidden="true">&#9654;</span>
+                <span id="runDiagnosticsBtnLabel">بدء الفحص الشامل للمنظومة (Run 10-Point Diagnostic)</span>
+              </button>
+              <label class="diag-toggle-wrap" for="diagAutoCleanupToggle">
+                <input type="checkbox" id="diagAutoCleanupToggle" checked />
+                <span class="diag-toggle-track" aria-hidden="true"><span class="diag-toggle-thumb"></span></span>
+                <span class="diag-toggle-text">التنظيف التلقائي بعد الفحص (حذف بيانات الاختبار فوراً)</span>
+              </label>
+            </div>
+
+            <div class="diag-controls-row">
+              <button type="button" class="btn btn-silver-outline btn-sm" id="diagDeleteTestBtn">مسح بيانات الاختبار يدوياً (Delete Test Data)</button>
+              <button type="button" class="btn btn-silver-outline btn-sm" id="diagCopyReportBtn">نسخ التقرير الكامل (Copy Report)</button>
+              <button type="button" class="btn btn-silver-outline btn-sm" id="diagResetBtn">إلغاء وتصفير التقرير الحالي (Reset Report)</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" id="diagHideTabBtn">إخفاء / تعطيل قسم الفحص بالكامل (Hide Diagnostics Tab)</button>
+            </div>
+            <div class="diag-cleanup-note hidden" id="diagCleanupNotice"></div>
+          </div>
+
+          <div class="dash-panel diag-results-panel">
+            <div class="diag-results-head">
+              <h4 class="sub-section-title">نتائج الاختبارات الـ 10 التفصيلية</h4>
+              <span class="diag-total-time num ltr" id="diagTotalTime">—</span>
+            </div>
+            <div class="diag-test-list" id="diagResultsList"></div>
           </div>
         </div>
       </div>
