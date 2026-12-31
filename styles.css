@@ -185,6 +185,15 @@ a {
   white-space: nowrap;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  max-width: 100%;
+}
+
+.btn-block {
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+  padding-block: 10px;
 }
 
 .btn svg {
@@ -478,12 +487,16 @@ a {
   flex-direction: column;
   gap: 20px;
   transform: translateX(100%);
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.32s ease;
   overflow-y: auto;
 }
 
 .mobile-drawer.open {
   transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .drawer-head {
@@ -1192,9 +1205,10 @@ a {
    ========================================================================== */
 .booking-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-items: start;
+  max-width: 100%;
 }
 
 @media (min-width: 980px) {
@@ -1211,6 +1225,8 @@ a {
   border: 1px solid var(--border-metallic);
   box-shadow: var(--shadow-card);
   padding: 26px 22px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 640px) {
@@ -1222,8 +1238,10 @@ a {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 640px) {
@@ -2957,11 +2975,17 @@ html[dir="ltr"] .chatbot-widget {
    Enhanced Booking Form Controls
    ========================================================================== */
 .hp-field {
-  position: absolute;
-  left: -9999px;
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   opacity: 0;
+  clip-path: inset(100%);
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -3183,7 +3207,8 @@ html[dir="ltr"] .chatbot-widget {
 
 .mbank-ref-row .input {
   flex: 1;
-  min-width: 180px;
+  min-width: 0;
+  width: 100%;
 }
 
 .file-input-hidden {
@@ -4129,9 +4154,74 @@ body.battery-saver-mode *::after {
 }
 
 /* Mobile Responsive Polish (320px – 640px) */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+.field,
+.dash-panel,
+.stat-card,
+.booking-admin-card,
+.dash-offer-item,
+.advisor-card,
+.pricing-card,
+.offer-card,
+.track-card,
+.contact-card,
+.preview-card,
+.booking-card,
+.modal-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.input,
+.select,
+.textarea,
+.inline-code {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.inline-code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 @media (max-width: 640px) {
-  html, body {
-    overflow-x: clip;
+  .container {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 14px;
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.32;
+    padding-inline: 14px;
+  }
+  .hero-title {
+    font-size: clamp(1.55rem, 6.8vw, 2.2rem);
+  }
+  .hero-panel {
+    padding: 20px 16px;
+  }
+  .booking-card,
+  .preview-card,
+  .dash-panel,
+  .advisor-card,
+  .track-card {
+    padding: 18px 14px;
+  }
+  .saved-profile-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
   .live-sync-pill {
     padding: 4px 7px;
@@ -4139,8 +4229,16 @@ body.battery-saver-mode *::after {
   }
   .header-inner {
     gap: 6px;
+    padding-inline: 12px;
   }
-  .header-role-btn {
+  .brand-text .brand-ar {
+    font-size: 0.88rem;
+  }
+  .brand-text .brand-en {
+    font-size: 0.56rem;
+  }
+  .header-role-btn,
+  .header-cta {
     display: none;
   }
   .admin-tabs {
@@ -4160,7 +4258,9 @@ body.battery-saver-mode *::after {
   }
   .dash-grid,
   .dash-settings-grid,
-  .booking-admin-grid {
+  .booking-admin-grid,
+  .addons-checks,
+  .payment-options {
     grid-template-columns: 1fr !important;
   }
   .signature-pad-wrap canvas {
@@ -4169,7 +4269,7 @@ body.battery-saver-mode *::after {
   }
   .modal-card,
   .modal-card-wide {
-    width: calc(100vw - 18px) !important;
+    width: calc(100vw - 16px) !important;
     max-width: 100% !important;
     padding: 18px 14px !important;
   }
@@ -4200,6 +4300,11 @@ body.battery-saver-mode *::after {
     flex-direction: column;
     align-items: stretch;
   }
+  .chatbot-panel {
+    width: calc(100vw - 24px);
+    max-width: 340px;
+  }
 }
+
 
 

@@ -454,7 +454,25 @@ try {
       cam_sub: 'وجّه الكاميرا نحو لوحة السيارة ثم اضغط «التقاط وقراءة».',
       cam_capture: 'التقاط وقراءة اللوحة',
       ios_title: 'تثبيت التطبيق على iPhone / iPad',
-      ios_steps: '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).\n3. سيعمل التطبيق بأيقونة السهم الفضي حتى بدون إنترنت.'
+      ios_steps: '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).\n3. سيعمل التطبيق بأيقونة السهم الفضي حتى بدون إنترنت.',
+      b2b_open_btn: 'عرض سعر للشركات والأبراج (PDF)',
+      b2b_title: 'طلب عرض سعر للشركات وإدارات الأبراج (Quotation)',
+      b2b_sub: 'احصل على عرض سعر رسمي قابل للطباعة كـ PDF مع خصم تعاقدي للأساطيل والأبراج في دبي.',
+      battery_saver_on: 'وضع توفير البطارية نشط تلقائياً',
+      err_name: 'يرجى إدخال الاسم الكامل.',
+      err_phone: 'يرجى إدخال رقم هاتف صحيح.',
+      err_plate: 'يرجى إدخال رقم اللوحة.',
+      err_location: 'يرجى تحديد الموقع في دبي.',
+      auth_checking: 'جاري التحقق من الحساب والصلاحيات...',
+      admin_gate_kicker: 'بوابة المشرف والعاملين',
+      signin_title: 'تسجيل الدخول',
+      admin_gate_sub: 'مخصص للمشرف الأعلى (ebrahemahmed815@gmail.com) أو المشرفين المساعدين أو العمال المسجلين.',
+      st_total_orders: 'إجمالي الحجوزات',
+      st_new_orders: 'جديدة',
+      st_active_orders: 'جارية / في الطريق',
+      st_done_orders: 'مكتملة',
+      bookings_log_t: 'سجل الحجوزات المباشر',
+      settings_main_t: 'إعدادات الشركة، الطقس، Mbank و EmailJS'
     },
     en: {
       brand_short: 'Al Sahm Al Fedi',
@@ -654,7 +672,21 @@ try {
       b2b_open_btn: 'Corporate / Tower Quote (PDF)',
       b2b_title: 'Corporate & Tower Quotation Request',
       b2b_sub: 'Generate a printable PDF quotation with fleet contract discounts across Dubai.',
-      battery_saver_on: 'Field Battery Saver Mode Active'
+      battery_saver_on: 'Field Battery Saver Mode Active',
+      err_name: 'Please enter your full name.',
+      err_phone: 'Please enter a valid phone number.',
+      err_plate: 'Please enter the plate number.',
+      err_location: 'Please enter your Dubai location.',
+      auth_checking: 'Verifying account & permissions...',
+      admin_gate_kicker: 'Admin & Staff Portal',
+      signin_title: 'Sign In',
+      admin_gate_sub: 'Reserved for Super Admin (ebrahemahmed815@gmail.com), Sub-Admins, or assigned workers.',
+      st_total_orders: 'Total Bookings',
+      st_new_orders: 'New',
+      st_active_orders: 'Active / En Route',
+      st_done_orders: 'Completed',
+      bookings_log_t: 'Live Bookings Log',
+      settings_main_t: 'Company, Weather, Mbank & EmailJS Settings'
     }
   };
 
@@ -3656,9 +3688,7 @@ try {
       const totalMonthly = Math.round((netBeforeVat + vat) * 100) / 100;
       const ref = `QT-${Date.now().toString().slice(-6)}`;
       lastB2bQuote = { ref, company, contact, phone, email, cars, freq, unitPrice, discPct, gross, discountAmt, vat, totalMonthly };
-      if (db) {
-        try { await addDoc(collection(db, 'quotes'), { ...lastB2bQuote, createdAt: serverTimestamp() }); } catch {}
-      }
+      // Render printable PDF quotation IMMEDIATELY (never block UI waiting for Firestore network)
       const prev = document.getElementById('b2bQuotePreview');
       if (prev) {
         prev.innerHTML = `
@@ -3695,6 +3725,9 @@ try {
       document.getElementById('b2bPrintActions')?.classList.remove('hidden');
       document.getElementById('b2bQuoteForm')?.classList.add('hidden');
       showToast(`تم توليد عرض السعر ${ref} بنجاح!`);
+      if (db) {
+        addDoc(collection(db, 'quotes'), { ...lastB2bQuote, createdAt: serverTimestamp() }).catch(() => {});
+      }
     });
     document.getElementById('printB2bQuoteBtn')?.addEventListener('click', () => window.print());
     document.getElementById('resetB2bQuoteBtn')?.addEventListener('click', () => {
