@@ -3145,6 +3145,10 @@ html[dir="ltr"] .chatbot-widget {
   color: #fca5a5;
 }
 
+.coupon-feedback.info {
+  color: var(--text-silver, #cbd5e1);
+}
+
 .payment-options {
   display: grid;
   grid-template-columns: 1fr;

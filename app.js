@@ -342,6 +342,7 @@ try {
       f_slot: 'رقم الموقف',
       f_notes: 'ملاحظات إضافية (صوتياً أو نصياً)',
       f_coupon: 'كود الخصم الموسمي / كود الدعوة',
+      f_coupon_ph: 'أدخل كود الخصم إن وجد',
       apply_coupon: 'تطبيق',
       f_payment: 'طريقة الدفع',
       pay_cash: 'كاش عند الاستلام',
@@ -551,6 +552,7 @@ try {
       f_slot: 'Parking Slot',
       f_notes: 'Notes (Voice or Text)',
       f_coupon: 'Promo / Referral Code',
+      f_coupon_ph: 'Enter promo code if available',
       apply_coupon: 'Apply',
       f_payment: 'Payment Method',
       pay_cash: 'Cash on Delivery',
@@ -3302,8 +3304,19 @@ try {
 
     // Coupon apply
     document.getElementById('applyCouponBtn')?.addEventListener('click', () => {
-      const code = (document.getElementById('bookCoupon')?.value || '').trim().toUpperCase();
+      const input = document.getElementById('bookCoupon');
+      const code = (input?.value || '').trim().toUpperCase();
       const fb = document.getElementById('couponFeedback');
+      if (!code) {
+        appliedCoupon = null;
+        if (fb) {
+          fb.className = 'coupon-feedback info';
+          fb.textContent = isAr() ? 'يرجى كتابة الكود أولاً' : 'Please enter a code first';
+        }
+        input?.focus();
+        updateBookingSummary();
+        return;
+      }
       const found = state.coupons.find((c) => c.code.toUpperCase() === code && c.active);
       const today = new Date().toISOString().slice(0, 10);
       if (found && (!found.expiry || found.expiry >= today)) {
