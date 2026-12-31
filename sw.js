@@ -3,7 +3,7 @@
    Enterprise Service Worker (Offline Basements + Sync + FCM Web Push)
    ========================================================================== */
 
-const CACHE_VERSION = 'al-sahm-al-fedi-v9';
+const CACHE_VERSION = 'al-sahm-al-fedi-v10';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 

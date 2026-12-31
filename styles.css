@@ -4344,5 +4344,474 @@ html, body {
   }
 }
 
+/* ==========================================================================
+   UAE Premium UI/UX Upgrade — v10
+   ========================================================================== */
+:root {
+  --font-arabic: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+}
+
+/* Super Admin Live Edit Control Bar */
+.live-edit-bar {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  background: linear-gradient(90deg, #1b1607 0%, #2b2109 50%, #1b1607 100%);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.55);
+  color: #fef3c7;
+  padding: 8px 0;
+}
+
+.live-edit-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.live-edit-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.live-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+body.live-edit-mode [data-live-editable="true"] {
+  outline: 1.5px dashed rgba(212, 175, 55, 0.85) !important;
+  outline-offset: 3px;
+  border-radius: 6px;
+  cursor: text !important;
+  transition: background-color 0.15s ease, outline-color 0.15s ease;
+}
+
+body.live-edit-mode [data-live-editable="true"]:focus {
+  outline: 2px solid #f59e0b !important;
+  background-color: rgba(212, 175, 55, 0.12) !important;
+}
+
+/* Prominent Header PWA Install Button */
+.btn-pwa-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--gold-bright, #e5c35c);
+  border: 1px solid rgba(212, 175, 55, 0.48);
+  font-weight: 800;
+  padding: 8px 12px;
+  min-height: 38px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.btn-pwa-install:hover {
+  background: rgba(212, 175, 55, 0.24);
+  border-color: var(--gold-bright, #f3d27a);
+}
+
+/* Header Circular Avatar & Dropdown */
+.avatar-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.header-avatar-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 999px;
+  padding: 0;
+  border: 1.5px solid rgba(212, 175, 55, 0.65);
+  background: linear-gradient(145deg, #1a1b22, #0c0d12);
+  color: var(--gold-bright, #e5c35c);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  font-family: var(--font-arabic);
+  font-weight: 900;
+  font-size: 1rem;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.header-avatar-btn:hover,
+.header-avatar-btn:focus-visible {
+  border-color: #fde68a;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.header-avatar-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  background: #101116;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+  padding: 8px;
+  z-index: 900;
+}
+
+.avatar-dd-head {
+  padding: 10px 12px 8px;
+}
+
+.avatar-dd-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.avatar-dd-email {
+  font-size: 0.74rem;
+  color: var(--text-muted, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.avatar-dd-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 6px 4px;
+}
+
+.avatar-dd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #e5e7eb;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: start;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.avatar-dd-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.avatar-dd-item svg {
+  flex-shrink: 0;
+  color: var(--gold-bright, #e5c35c);
+}
+
+.avatar-dd-auth {
+  color: #fde68a;
+}
+
+.avatar-dd-auth.is-logout {
+  color: #fca5a5;
+}
+
+.avatar-dd-auth.is-logout svg {
+  color: #fca5a5;
+}
+
+/* Service Card Duration Metadata & Touch Targets */
+.package-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted, #9ca3af);
+  margin-top: 6px;
+}
+
+.package-duration svg {
+  color: var(--gold-bright, #d4af37);
+  flex-shrink: 0;
+}
+
+.package-card .btn-block {
+  min-height: 48px;
+  font-size: 0.94rem;
+}
+
+/* 3-Step Interactive Booking Stepper */
+.booking-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+}
+
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  min-height: 58px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #9ca3af);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.step-item:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.step-item.active {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.08));
+  border-color: rgba(212, 175, 55, 0.6);
+  color: #fde68a;
+}
+
+.step-item.done {
+  color: #86efac;
+}
+
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.76rem;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+
+.step-item.active .step-num {
+  background: #d4af37;
+  color: #070709;
+}
+
+.step-item.done .step-num {
+  background: rgba(34, 197, 94, 0.25);
+  color: #86efac;
+}
+
+.step-label {
+  text-align: center;
+  line-height: 1.25;
+}
+
+.booking-step-panel.hidden {
+  display: none !important;
+}
+
+.step-nav-row {
+  margin-top: 20px;
+}
+
+.step-nav-split {
+  display: grid;
+  grid-template-columns: 0.45fr 1fr;
+  gap: 10px;
+}
+
+.step-nav-row .btn {
+  min-height: 48px;
+}
+
+/* Smart Auth Recovery & Forgot Password */
+.forgot-pass-link {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  color: var(--gold-bright, #e5c35c);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.forgot-pass-link:hover {
+  color: #fef08a;
+}
+
+.auth-quick-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.auth-quick-recovery .btn {
+  flex: 1 1 auto;
+}
+
+/* Simplified Big Color-Coded Field Worker Status Buttons */
+.worker-stage-btns-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+@media (min-width: 720px) {
+  .worker-stage-btns-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.worker-color-btn {
+  min-height: 54px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: #fff;
+  transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+  opacity: 0.72;
+}
+
+.worker-color-btn:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
+}
+
+.worker-color-btn.active {
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+  border-color: #fff;
+}
+
+.wrk-btn-onway { background: #1d4ed8; }
+.wrk-btn-arrived { background: #b45309; }
+.wrk-btn-washing { background: #6d28d9; }
+.wrk-btn-done { background: #047857; }
+
+/* 4 Big Organized Admin Primary Tabs + Secondary Tools */
+.admin-tabs-primary {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.admin-tab-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  padding: 12px 14px;
+}
+
+.admin-tabs-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.admin-subtab {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-muted, #9ca3af);
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-subtab:hover,
+.admin-subtab.active {
+  color: #fde68a;
+  border-color: rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.12);
+}
+
+@media (max-width: 640px) {
+  .live-sync-pill {
+    display: none;
+  }
+  .btn-pwa-install span {
+    display: none;
+  }
+  .btn-pwa-install {
+    padding: 8px;
+    min-width: 38px;
+    justify-content: center;
+  }
+  .header-avatar-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+  .admin-tabs-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .step-item {
+    font-size: 0.72rem;
+    padding: 8px 4px;
+  }
+  .step-nav-split {
+    grid-template-columns: 1fr 1.3fr;
+  }
+  .live-edit-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .live-edit-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
 
 

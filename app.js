@@ -15,6 +15,9 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  fetchSignInMethodsForEmail,
+  updateProfile,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 import {
@@ -69,26 +72,37 @@ try {
   const DRAFTS_KEY = 'al_sahm_offline_drafts_v1';
   const LOCAL_ORDERS_KEY = 'al_sahm_local_orders_v1';
   const PROFILE_KEY = 'al_sahm_saved_profile_v1';
+  const AVATARS_KEY = 'al_sahm_avatars_v1';
+  const KNOWN_EMAILS_KEY = 'al_sahm_registered_emails_v1';
   const WELCOME_SEEN_KEY = 'al_sahm_welcome_dismissed_v1';
   const RATE_KEY = 'al_sahm_last_submit_ts';
 
-  const STAGES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل'];
-  const ALL_STATUSES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+  const STAGES = ['جديد', 'في الطريق', 'وصلت للموقع', 'قيد التنفيذ', 'مكتمل'];
+  const ALL_STATUSES = ['جديد', 'مؤكد', 'في الطريق', 'وصلت للموقع', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+
+  const WORKER_STAGES = [
+    { value: 'في الطريق', labelAr: 'في الطريق', labelEn: 'On the Way', cls: 'wrk-btn-onway' },
+    { value: 'وصلت للموقع', labelAr: 'وصلت للموقع', labelEn: 'Arrived', cls: 'wrk-btn-arrived' },
+    { value: 'قيد التنفيذ', labelAr: 'جاري الغسيل', labelEn: 'Washing', cls: 'wrk-btn-washing' },
+    { value: 'مكتمل', labelAr: 'تم الانتهاء', labelEn: 'Done', cls: 'wrk-btn-done' }
+  ];
 
   const TRACK_STAGE_LABELS_AR = {
     'جديد': 'تم استلام الطلب',
-    'مؤكد': 'مؤكد',
+    'مؤكد': 'تم استلام الطلب',
     'في الطريق': 'في الطريق إليك',
-    'قيد التنفيذ': 'قيد التنفيذ',
-    'مكتمل': 'مكتمل',
+    'وصلت للموقع': 'وصلت للموقع',
+    'قيد التنفيذ': 'جاري الغسيل',
+    'مكتمل': 'تم الانتهاء',
     'ملغي': 'ملغي'
   };
 
   const STAGE_LABELS_EN = {
     'جديد': 'Order Received',
-    'مؤكد': 'Confirmed',
+    'مؤكد': 'Order Received',
     'في الطريق': 'On the Way',
-    'قيد التنفيذ': 'Washing',
+    'وصلت للموقع': 'Arrived at Location',
+    'قيد التنفيذ': 'Washing Now',
     'مكتمل': 'Completed',
     'ملغي': 'Cancelled'
   };
@@ -99,6 +113,7 @@ try {
     displayPhone: '+971 50 154 1534',
     commercialLicense: OFFICIAL_LICENSE,
     mbankIban: 'AE000000000000000000000',
+    contentOverrides: { ar: {}, en: {} },
     weatherAlert: {
       active: false,
       ar: 'تنبيه غبار وحرارة في دبي اليوم — نوصي بباقة حماية السيراميك واللمعان.',
@@ -129,6 +144,7 @@ try {
         tagAr: 'اقتصادية',
         tagEn: 'Essential',
         price: 60,
+        durationMin: 30,
         vehicleType: 'صالون',
         img: 'assets/sedan.jpg',
         featured: false,
@@ -142,6 +158,7 @@ try {
         tagAr: 'الأكثر طلباً',
         tagEn: 'Popular',
         price: 70,
+        durationMin: 40,
         vehicleType: 'دفع رباعي',
         img: 'assets/suv.jpg',
         featured: true,
@@ -155,6 +172,7 @@ try {
         tagAr: 'حماية يومية',
         tagEn: 'Daily Shield',
         price: 120,
+        durationMin: 50,
         vehicleType: 'الكل',
         img: 'assets/hero.jpg',
         featured: false,
@@ -168,6 +186,7 @@ try {
         tagAr: 'تعقيم كامل',
         tagEn: 'Sanitized',
         price: 180,
+        durationMin: 90,
         vehicleType: 'الكل',
         img: 'assets/interior.jpg',
         featured: false,
@@ -181,6 +200,7 @@ try {
         tagAr: 'لشمس دبي',
         tagEn: 'Dubai Sun',
         price: 260,
+        durationMin: 75,
         vehicleType: 'الكل',
         img: 'assets/sedan.jpg',
         featured: true,
@@ -194,6 +214,7 @@ try {
         tagAr: 'فئة VIP',
         tagEn: 'Royal VIP',
         price: 350,
+        durationMin: 150,
         vehicleType: 'الكل',
         img: 'assets/hero.jpg',
         featured: true,
@@ -447,12 +468,23 @@ try {
       sound_on: 'الصوت: مفعل',
       sound_off: 'الصوت: صامت',
       kiosk_mode: 'شاشة العرض الحية',
-      tab_bookings: 'الحجوزات',
-      tab_offers: 'الأسعار والإعدادات',
-      tab_subs: 'الاشتراكات والكوبونات',
+      tab_bookings: 'الطلبات',
+      tab_offers: 'الأسعار والباقات',
+      tab_subs: 'الكوبونات',
+      tab_company: 'بيانات الشركة',
       tab_workers: 'إدارة العمال',
       tab_accounting: 'المحاسبة والأرباح',
       tab_bi: 'الذكاء والنسخ الاحتياطي',
+      step_1_label: 'اختيار الباقة',
+      step_2_label: 'الموقع ورقم اللوحة',
+      step_3_label: 'التأكيد والدفع',
+      step_next_2: 'التالي: الموقع ورقم اللوحة',
+      step_next_3: 'التالي: التأكيد والدفع',
+      step_prev: 'السابق',
+      forgot_password: 'هل نسيت كلمة المرور؟',
+      dd_account_info: 'معلومات الحساب',
+      dd_change_avatar: 'رفع / تغيير الصورة الشخصية',
+      dd_wallet_orders: 'محفظتي وطلباتي',
       export_csv: 'تصدير Excel/CSV',
       footer_desc: 'خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وتقنية حديثة تعمل في المواقف السفلية بلا إنترنت.',
       footer_links: 'روابط سريعة',
@@ -657,12 +689,23 @@ try {
       sound_on: 'Sound: On',
       sound_off: 'Sound: Muted',
       kiosk_mode: 'Live Kiosk',
-      tab_bookings: 'Bookings',
-      tab_offers: 'Prices & Settings',
-      tab_subs: 'Wallets & Coupons',
+      tab_bookings: 'Orders',
+      tab_offers: 'Prices & Packages',
+      tab_subs: 'Coupons',
+      tab_company: 'Company Info',
       tab_workers: 'Workers',
       tab_accounting: 'Accounting',
       tab_bi: 'BI & Backup',
+      step_1_label: 'Choose Package',
+      step_2_label: 'Location & Plate',
+      step_3_label: 'Confirm & Pay',
+      step_next_2: 'Next: Location & Plate',
+      step_next_3: 'Next: Confirm & Pay',
+      step_prev: 'Previous',
+      forgot_password: 'Forgot password?',
+      dd_account_info: 'Account Info',
+      dd_change_avatar: 'Upload / Change Photo',
+      dd_wallet_orders: 'My Wallet & Orders',
       export_csv: 'Export Excel/CSV',
       footer_desc: 'Luxury Dubai parking car wash with offline basement PWA support.',
       footer_links: 'Quick Links',
@@ -712,6 +755,9 @@ try {
   let deferredInstallPrompt = null;
   let cameraStream = null;
   let kioskClockTimer = null;
+  let liveEditMode = false;
+  let currentBookingStep = 1;
+  let savedAvatarCache = {};
 
   // Auth & Firestore Data
   let currentUser = null;
@@ -776,7 +822,7 @@ try {
     return /[0-9]{1,6}/.test(s) && s.length >= 2;
   }
 
-  const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N.ar[key] || key;
+  const t = (key) => (state.contentOverrides?.[currentLang]?.[key]) || (I18N[currentLang] && I18N[currentLang][key]) || I18N.ar[key] || key;
   const isAr = () => currentLang === 'ar';
 
   function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -858,12 +904,20 @@ try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return deepClone(DEFAULT_STATE);
       const p = JSON.parse(raw);
+      const defaultDurMap = Object.fromEntries(DEFAULT_STATE.corePackages.map((d) => [d.id, d.durationMin || 45]));
+      const loadedPkgs = Array.isArray(p.corePackages) && p.corePackages.length === 6
+        ? p.corePackages.map((pkg) => ({ ...pkg, durationMin: Number(pkg.durationMin) || defaultDurMap[pkg.id] || 45 }))
+        : deepClone(DEFAULT_STATE.corePackages);
       return {
         ...deepClone(DEFAULT_STATE),
         ...p,
+        contentOverrides: {
+          ar: { ...(p.contentOverrides?.ar || {}) },
+          en: { ...(p.contentOverrides?.en || {}) }
+        },
         weatherAlert: { ...DEFAULT_STATE.weatherAlert, ...(p.weatherAlert || {}) },
         emailJs: { ...DEFAULT_STATE.emailJs, ...(p.emailJs || {}) },
-        corePackages: Array.isArray(p.corePackages) && p.corePackages.length === 6 ? p.corePackages : deepClone(DEFAULT_STATE.corePackages),
+        corePackages: loadedPkgs,
         addons: Array.isArray(p.addons) && p.addons.length ? p.addons : deepClone(DEFAULT_STATE.addons),
         offers: Array.isArray(p.offers) ? p.offers : deepClone(DEFAULT_STATE.offers),
         coupons: Array.isArray(p.coupons) ? p.coupons : deepClone(DEFAULT_STATE.coupons),
@@ -1009,9 +1063,11 @@ try {
     populateBookingPackageOptions();
     renderActiveCouponChips();
     updateBookingSummary();
+    updateHeaderAvatar();
     if (currentView === 'dashboard') renderAdminActiveTab();
     if (currentView === 'account') renderCustomerAccount();
     if (currentView === 'worker') renderWorkerDashboard();
+    if (liveEditMode && userRole === 'super_admin') applyLiveEditAttributes(true);
   }
 
   // ---------- Weather & Dust Alert Banner ----------
@@ -1131,9 +1187,12 @@ try {
     const installBtn = document.getElementById('pwaInstallBtn');
     const drawerInstallBtn = document.getElementById('drawerInstallBtn');
 
-    if (!isStandalone && isIos) {
+    if (!isStandalone) {
       installBtn?.classList.remove('hidden');
       drawerInstallBtn?.classList.remove('hidden');
+    } else {
+      installBtn?.classList.add('hidden');
+      drawerInstallBtn?.classList.add('hidden');
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -1162,7 +1221,7 @@ try {
       if (isIos) {
         document.getElementById('iosInstallModal')?.classList.remove('hidden');
       } else {
-        showToast(isAr() ? 'يمكنك التثبيت من قائمة المتصفح (إضافة للشاشة الرئيسية)' : 'Use your browser menu to Add to Home Screen');
+        showToast(isAr() ? 'لتثبيت التطبيق: افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».' : 'Open browser menu (⋮) and select Install App / Add to Home Screen.');
       }
     };
 
@@ -1337,6 +1396,7 @@ try {
         const title = isAr() ? pkg.titleAr : pkg.titleEn;
         const tag = isAr() ? pkg.tagAr : pkg.tagEn;
         const feats = isAr() ? pkg.featuresAr : pkg.featuresEn;
+        const dur = Number(pkg.durationMin) || 45;
         return `
           <article class="package-card ${pkg.featured ? 'featured' : ''}">
             <div class="package-media">
@@ -1346,11 +1406,16 @@ try {
             <div class="package-body">
               <div class="package-top">
                 <div>
-                  <h3 class="package-name">${escapeHtml(title)}</h3>
+                  <h3 class="package-name" data-live-pkg-id="${escapeHtml(pkg.id)}" data-live-pkg-field="${isAr() ? 'titleAr' : 'titleEn'}">${escapeHtml(title)}</h3>
                   <div class="package-en ltr">${escapeHtml(pkg.titleEn)}</div>
+                  <div class="package-duration">
+                    <svg width="14" height="14"><use href="#icClock"></use></svg>
+                    <span data-live-pkg-id="${escapeHtml(pkg.id)}" data-live-pkg-field="durationMin">${escapeHtml(dur)}</span>
+                    <span>${isAr() ? 'دقيقة تقريباً' : 'min approx'}</span>
+                  </div>
                 </div>
                 <div class="package-price">
-                  <span class="price-amount num">${escapeHtml(pkg.price)}</span>
+                  <span class="price-amount num" data-live-pkg-id="${escapeHtml(pkg.id)}" data-live-pkg-field="price">${escapeHtml(pkg.price)}</span>
                   <span class="price-unit">${isAr() ? 'درهم' : 'AED'}</span>
                 </div>
               </div>
@@ -1381,6 +1446,7 @@ try {
         const sel = document.getElementById('bookPackage');
         if (sel) sel.value = pkg.id;
         updateBookingSummary();
+        setBookingStep(2);
         document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
         showToast(`${isAr() ? 'تم اختيار' : 'Selected'}: ${isAr() ? pkg.titleAr : pkg.titleEn}`);
       });
@@ -1937,7 +2003,8 @@ try {
     setErr('errLocation', ok3);
     setErr('errPlate', ok4);
     if (!ok1 || !ok2 || !ok3 || !ok4) {
-      showToast(isAr() ? 'يرجى إكمال الحقول المطلوبة.' : 'Please complete required fields.');
+      setBookingStep(2);
+      showToast(isAr() ? 'يرجى إكمال بيانات الموقع ورقم اللوحة والاسم والهاتف.' : 'Please complete required details in Step 2.');
       return;
     }
 
@@ -2439,7 +2506,7 @@ try {
       return assignedMatch && (!dateStr || dateStr === todayStr || b.status !== 'مكتمل');
     });
 
-    const activeCount = mine.filter((b) => b.status === 'في الطريق' || b.status === 'قيد التنفيذ').length;
+    const activeCount = mine.filter((b) => b.status === 'في الطريق' || b.status === 'وصلت للموقع' || b.status === 'قيد التنفيذ').length;
     const doneToday = mine.filter((b) => b.status === 'مكتمل').length;
     const ratings = mine.map((b) => Number(b.rating || 0)).filter((r) => r > 0);
     const avgRating = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
@@ -2464,11 +2531,11 @@ try {
               <div class="booking-admin-name">${escapeHtml(b.plateNumber || '—')} · ${escapeHtml(b.vehicleType || '')} ${escapeHtml(b.vehicleColor || '')}</div>
               <div class="booking-admin-sub">${escapeHtml(b.location || '')} ${escapeHtml(b.tower || '')} ${escapeHtml(b.slot ? `| ${b.slot}` : '')}</div>
             </div>
-            <span class="status-pill status-active">${escapeHtml(b.status || 'جديد')}</span>
+            <span class="status-pill status-active">${escapeHtml(isAr() ? (TRACK_STAGE_LABELS_AR[b.status || 'جديد'] || b.status || 'جديد') : (STAGE_LABELS_EN[b.status || 'جديد'] || b.status || 'New'))}</span>
           </div>
 
-          <div class="worker-stage-btns">
-            ${STAGES.map((st) => `<button type="button" class="worker-stage-btn ${b.status === st ? 'active' : ''}" data-wrk-stage="${escapeHtml(st)}" data-wrk-id="${escapeHtml(b.id)}">${escapeHtml(isAr() ? st : STAGE_LABELS_EN[st])}</button>`).join('')}
+          <div class="worker-stage-btns-4">
+            ${WORKER_STAGES.map((st) => `<button type="button" class="worker-color-btn ${st.cls} ${b.status === st.value ? 'active' : ''}" data-wrk-stage="${escapeHtml(st.value)}" data-wrk-id="${escapeHtml(b.id)}">${escapeHtml(isAr() ? st.labelAr : st.labelEn)}</button>`).join('')}
           </div>
 
           <div class="booking-admin-actions">
@@ -2520,11 +2587,12 @@ try {
   }
 
   // ---------- Admin Dashboard (Super Admin & Granular Sub-Admins) ----------
-  const ALL_ADMIN_TABS = ['bookings', 'offers', 'subs', 'workers', 'accounting', 'bi'];
+  const ALL_ADMIN_TABS = ['bookings', 'offers', 'subs', 'company', 'workers', 'accounting', 'bi'];
 
   function applyAdminTabPermissions() {
     const allowedTabs = ALL_ADMIN_TABS.filter((k) => {
-      if (k === 'offers') return hasAdminPerm('offers') || hasAdminPerm('settings');
+      if (k === 'company') return hasAdminPerm('settings');
+      if (k === 'offers') return hasAdminPerm('offers');
       return hasAdminPerm(k);
     });
     document.querySelectorAll('[data-admin-tab-btn]').forEach((btn) => {
@@ -2533,6 +2601,7 @@ try {
     });
     document.getElementById('subAdminsPanel')?.classList.toggle('hidden', userRole !== 'super_admin');
     document.getElementById('quickSettingsForm')?.classList.toggle('hidden', !hasAdminPerm('settings'));
+    document.getElementById('corePricesPanel')?.classList.toggle('hidden', !hasAdminPerm('offers'));
     document.getElementById('dashOfferFormCard')?.classList.toggle('hidden', !hasAdminPerm('offers'));
     return allowedTabs;
   }
@@ -2551,7 +2620,7 @@ try {
   function renderAdminActiveTab() {
     if (!activeAdminTab) return;
     if (activeAdminTab === 'bookings') renderAdminBookings();
-    else if (activeAdminTab === 'offers') renderAdminOffersAndSettings();
+    else if (activeAdminTab === 'offers' || activeAdminTab === 'company') renderAdminOffersAndSettings();
     else if (activeAdminTab === 'subs') renderAdminSubsAndCoupons();
     else if (activeAdminTab === 'workers') renderAdminWorkers();
     else if (activeAdminTab === 'accounting') renderAdminAccounting();
@@ -2579,7 +2648,7 @@ try {
 
   function renderAdminBookings() {
     const newC = bookings.filter((b) => (b.status || 'جديد') === 'جديد').length;
-    const actC = bookings.filter((b) => b.status === 'في الطريق' || b.status === 'قيد التنفيذ').length;
+    const actC = bookings.filter((b) => b.status === 'في الطريق' || b.status === 'وصلت للموقع' || b.status === 'قيد التنفيذ').length;
     const doneC = bookings.filter((b) => b.status === 'مكتمل').length;
     document.getElementById('statBookingsTotal').textContent = String(bookings.length);
     document.getElementById('statBookingsNew').textContent = String(newC);
@@ -2628,7 +2697,7 @@ try {
 
           <div class="booking-admin-actions">
             <select class="select booking-status-select" data-adm-status="${escapeHtml(b.id)}">
-              ${ALL_STATUSES.map((st) => `<option value="${st}" ${(b.status || 'جديد') === st ? 'selected' : ''}>${st}</option>`).join('')}
+              ${ALL_STATUSES.map((st) => `<option value="${st}" ${(b.status || 'جديد') === st ? 'selected' : ''}>${escapeHtml(isAr() ? (st === 'قيد التنفيذ' ? 'جاري الغسيل' : st === 'مكتمل' ? 'تم الانتهاء' : st) : (STAGE_LABELS_EN[st] || st))}</option>`).join('')}
             </select>
             <div class="booking-action-btns">
               ${!isLockedPaid && b.paymentMethod !== 'Mbank' ? `<button type="button" class="btn btn-ghost btn-sm" data-mark-paid="${escapeHtml(b.id)}">اعتماد الدفع وقفل المبلغ</button>` : ''}
@@ -2839,6 +2908,7 @@ try {
         corePackages: state.corePackages,
         offers: state.offers,
         coupons: state.coupons,
+        contentOverrides: state.contentOverrides || { ar: {}, en: {} },
         updatedAt: serverTimestamp()
       }, { merge: true });
     } catch {}
@@ -3198,6 +3268,8 @@ try {
     document.getElementById('adminUserEmail').textContent = userRole === 'super_admin'
       ? `${currentUser.email} (المالك الأعلى)`
       : `${currentUser.email} (مشرف مساعد)`;
+    document.getElementById('dashOpenLiveEditBtn')?.classList.toggle('hidden', userRole !== 'super_admin');
+    document.getElementById('liveEditBar')?.classList.toggle('hidden', userRole !== 'super_admin');
     setAdminTab(activeAdminTab);
   }
 
@@ -3216,10 +3288,22 @@ try {
       if (d.emailJs) state.emailJs = { ...state.emailJs, ...d.emailJs };
       if (Array.isArray(d.dubaiZones) && d.dubaiZones.length) state.dubaiZones = d.dubaiZones;
       if (Array.isArray(d.subAdmins)) state.subAdmins = d.subAdmins;
-      if (Array.isArray(d.corePackages) && d.corePackages.length === 6) state.corePackages = d.corePackages;
+      if (Array.isArray(d.corePackages) && d.corePackages.length === 6) {
+        const defaultDurMap = Object.fromEntries(DEFAULT_STATE.corePackages.map((p) => [p.id, p.durationMin || 45]));
+        state.corePackages = d.corePackages.map((pkg) => ({ ...pkg, durationMin: Number(pkg.durationMin) || defaultDurMap[pkg.id] || 45 }));
+      }
       if (Array.isArray(d.offers)) state.offers = d.offers;
       if (Array.isArray(d.coupons)) state.coupons = d.coupons;
+      if (d.contentOverrides && typeof d.contentOverrides === 'object') {
+        state.contentOverrides = {
+          ar: { ...(d.contentOverrides.ar || {}) },
+          en: { ...(d.contentOverrides.en || {}) }
+        };
+      }
       saveState();
+      if (!liveEditMode) {
+        applyContentOverrides();
+      }
       renderWeatherBanner();
       renderDubaiZones();
       renderCorePackages();
@@ -3333,28 +3417,249 @@ try {
     return 'customer';
   }
 
+  // ---------- v10 Helpers: Stepper, Avatar Menu, Live Edit CMS, Strict Auth ----------
+  function setBookingStep(step) {
+    const target = Math.max(1, Math.min(3, Number(step) || 1));
+    currentBookingStep = target;
+    document.querySelectorAll('[data-step-btn]').forEach((btn) => {
+      const n = Number(btn.getAttribute('data-step-btn'));
+      btn.classList.toggle('active', n === target);
+      btn.classList.toggle('done', n < target);
+    });
+    document.querySelectorAll('[data-step-panel]').forEach((panel) => {
+      const n = Number(panel.getAttribute('data-step-panel'));
+      panel.classList.toggle('hidden', n !== target);
+      panel.classList.toggle('active', n === target);
+    });
+    updateBookingSummary();
+  }
+
+  function applyContentOverrides() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      const val = t(k);
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        el.placeholder = val;
+      } else if (el.querySelector('svg')) {
+        const span = el.querySelector('span');
+        if (span) span.textContent = val;
+      } else if (k === 'ios_steps') {
+        el.innerHTML = escapeHtml(val).replace(/\n/g, '<br/>');
+      } else {
+        el.textContent = val;
+      }
+    });
+  }
+
+  function getSavedAvatars() {
+    try { return JSON.parse(localStorage.getItem(AVATARS_KEY) || '{}'); } catch { return {}; }
+  }
+
+  function getKnownEmails() {
+    try { return new Set(JSON.parse(localStorage.getItem(KNOWN_EMAILS_KEY) || '[]')); } catch { return new Set(); }
+  }
+
+  function recordKnownEmail(email) {
+    const em = String(email || '').trim().toLowerCase();
+    if (!em) return;
+    const set = getKnownEmails();
+    set.add(em);
+    try { localStorage.setItem(KNOWN_EMAILS_KEY, JSON.stringify([...set])); } catch {}
+  }
+
+  function getActiveAvatarSrc() {
+    const key = currentUser?.uid || (currentUser?.email || '').toLowerCase() || 'guest';
+    if (savedAvatarCache[key]) return savedAvatarCache[key];
+    const map = getSavedAvatars();
+    if (map[key]) return map[key];
+    if (currentUser?.photoURL) return currentUser.photoURL;
+    return '';
+  }
+
+  function updateHeaderAvatar() {
+    const img = document.getElementById('headerAvatarImg');
+    const initEl = document.getElementById('headerAvatarInitial');
+    const iconEl = document.getElementById('headerAvatarIcon');
+    const ddName = document.getElementById('ddUserName');
+    const ddEmail = document.getElementById('ddUserEmail');
+    const roleBtn = document.getElementById('ddRoleShortcutBtn');
+    const roleLabel = document.getElementById('ddRoleShortcutLabel');
+    const authLabel = document.getElementById('ddAuthActionLabel');
+
+    const avatarSrc = getActiveAvatarSrc();
+    if (img && initEl && iconEl) {
+      if (avatarSrc) {
+        img.src = avatarSrc;
+        img.classList.remove('hidden');
+        initEl.classList.add('hidden');
+        iconEl.classList.add('hidden');
+      } else if (currentUser) {
+        const ch = (currentUser.displayName || currentUser.email || 'U').trim().charAt(0).toUpperCase();
+        initEl.textContent = ch;
+        initEl.classList.remove('hidden');
+        img.classList.add('hidden');
+        iconEl.classList.add('hidden');
+      } else {
+        iconEl.classList.remove('hidden');
+        img.classList.add('hidden');
+        initEl.classList.add('hidden');
+      }
+    }
+
+    if (ddName) {
+      ddName.textContent = currentUser
+        ? (currentUser.displayName || (currentUser.email || '').split('@')[0] || (isAr() ? 'عميل السهم الفضي' : 'Member'))
+        : (isAr() ? 'زائر' : 'Guest');
+    }
+    if (ddEmail) {
+      ddEmail.textContent = currentUser
+        ? (currentUser.email || '')
+        : (isAr() ? 'سجّل الدخول للاستفادة من المحفظة' : 'Sign in to access your wallet');
+    }
+    if (roleBtn && roleLabel) {
+      if (userRole === 'super_admin' || userRole === 'sub_admin') {
+        roleBtn.classList.remove('hidden');
+        roleLabel.textContent = userRole === 'super_admin'
+          ? (isAr() ? 'لوحة الإدارة العليا' : 'Super Admin Panel')
+          : (isAr() ? 'لوحة المشرف المساعد' : 'Sub-Admin Panel');
+      } else if (userRole === 'worker') {
+        roleBtn.classList.remove('hidden');
+        roleLabel.textContent = isAr() ? 'بوابة مهام العامل' : 'Field Worker Portal';
+      } else {
+        roleBtn.classList.add('hidden');
+      }
+    }
+    if (authLabel) {
+      authLabel.textContent = currentUser
+        ? (isAr() ? 'تسجيل الخروج' : 'Sign Out')
+        : (isAr() ? 'تسجيل الدخول / إنشاء حساب' : 'Sign In / Sign Up');
+    }
+  }
+
+  function applyLiveEditAttributes(enable) {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      if (el.closest('#liveEditBar') || el.closest('#adminDashboardView') || el.closest('.modal-backdrop')) return;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return;
+      const target = el.querySelector('span') && el.querySelector('svg') ? el.querySelector('span') : el;
+      if (enable) {
+        target.setAttribute('contenteditable', 'true');
+        target.setAttribute('data-live-editable', 'true');
+      } else {
+        target.removeAttribute('contenteditable');
+        target.removeAttribute('data-live-editable');
+      }
+    });
+    document.querySelectorAll('[data-live-pkg-id]').forEach((el) => {
+      if (enable) {
+        el.setAttribute('contenteditable', 'true');
+        el.setAttribute('data-live-editable', 'true');
+      } else {
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('data-live-editable');
+      }
+    });
+  }
+
+  function setLiveEditMode(enable) {
+    if (userRole !== 'super_admin') return;
+    liveEditMode = Boolean(enable);
+    document.body.classList.toggle('live-edit-mode', liveEditMode);
+    document.getElementById('toggleLiveEditBtn')?.classList.toggle('hidden', liveEditMode);
+    document.getElementById('saveLiveEditBtn')?.classList.toggle('hidden', !liveEditMode);
+    document.getElementById('cancelLiveEditBtn')?.classList.toggle('hidden', !liveEditMode);
+    const lbl = document.getElementById('liveEditStatusLabel');
+    if (lbl) {
+      lbl.textContent = liveEditMode
+        ? (isAr() ? 'وضع التعديل المباشر نشط — اضغط على أي نص أو سعر للتعديل ثم احفظ' : 'Live Edit ON — Click any text or price to edit, then Save')
+        : (isAr() ? 'وضع المشرف الأعلى — تعديل الموقع مباشرة' : 'Super Admin — Live Edit Mode');
+    }
+    applyLiveEditAttributes(liveEditMode);
+  }
+
+  async function saveLiveEditChanges() {
+    if (userRole !== 'super_admin') return;
+    if (!state.contentOverrides) state.contentOverrides = { ar: {}, en: {} };
+    if (!state.contentOverrides[currentLang]) state.contentOverrides[currentLang] = {};
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      if (el.closest('#liveEditBar') || el.closest('#adminDashboardView') || el.closest('.modal-backdrop')) return;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return;
+      const target = el.querySelector('span') && el.querySelector('svg') ? el.querySelector('span') : el;
+      const k = el.getAttribute('data-i18n');
+      const val = (target.textContent || '').trim();
+      if (k && val && val !== ((I18N[currentLang] && I18N[currentLang][k]) || '')) {
+        state.contentOverrides[currentLang][k] = val;
+      }
+    });
+
+    document.querySelectorAll('[data-live-pkg-id]').forEach((el) => {
+      const id = el.getAttribute('data-live-pkg-id');
+      const field = el.getAttribute('data-live-pkg-field');
+      const pkg = state.corePackages.find((p) => p.id === id);
+      if (!pkg || !field) return;
+      const txt = (el.textContent || '').trim();
+      if (field === 'price' || field === 'durationMin') {
+        const num = Number(txt.replace(/[^\d.]/g, ''));
+        if (num > 0) pkg[field] = num;
+      } else if (txt) {
+        pkg[field] = txt;
+      }
+    });
+
+    saveState();
+    await syncSiteSettingsToCloud();
+    setLiveEditMode(false);
+    renderCorePackages();
+    populateBookingPackageOptions();
+    updateBookingSummary();
+    showToast(isAr() ? 'تم حفظ ونشر كافة التعديلات مباشرة لكل الزوار!' : 'All live edits published to visitors!');
+  }
+
+  function togglePasswordField(inputId, btnId) {
+    const inp = document.getElementById(inputId);
+    const btn = document.getElementById(btnId);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    const use = btn?.querySelector('use');
+    if (use) use.setAttribute('href', show ? '#icEyeOff' : '#icEye');
+  }
+
+  async function loadCloudAvatarForUser(user) {
+    if (!db || !user?.uid) return;
+    try {
+      const snap = await getDoc(doc(db, 'profiles', user.uid));
+      if (snap.exists() && snap.data().avatarDataUrl) {
+        savedAvatarCache[user.uid] = snap.data().avatarDataUrl;
+        const map = getSavedAvatars();
+        map[user.uid] = snap.data().avatarDataUrl;
+        try { localStorage.setItem(AVATARS_KEY, JSON.stringify(map)); } catch {}
+        updateHeaderAvatar();
+      }
+    } catch {}
+  }
+
   function initAuth() {
     if (!auth) {
       authResolved = true;
+      updateHeaderAvatar();
       return;
     }
     onAuthStateChanged(auth, async (user) => {
       authResolved = true;
       currentUser = user || null;
+      if (currentUser?.email) recordKnownEmail(currentUser.email);
       userRole = await resolveUserRole(currentUser);
-      const portalLabel = document.getElementById('headerPortalLabel');
-      if (portalLabel) {
-        portalLabel.textContent = userRole === 'super_admin'
-          ? (isAr() ? 'لوحة الإدارة' : 'Admin')
-          : userRole === 'sub_admin'
-          ? (isAr() ? 'المشرف المساعد' : 'Sub-Admin')
-          : userRole === 'worker'
-          ? (isAr() ? 'مهام العامل' : 'Worker')
-          : currentUser
-          ? (isAr() ? 'حسابي' : 'My Account')
-          : t('nav_account');
-      }
+
+      // Show Super Admin Live Edit Bar ONLY for ebrahemahmed815@gmail.com
+      const isSuper = userRole === 'super_admin';
+      document.getElementById('liveEditBar')?.classList.toggle('hidden', !isSuper);
+      document.getElementById('dashOpenLiveEditBtn')?.classList.toggle('hidden', !isSuper);
+      if (!isSuper && liveEditMode) setLiveEditMode(false);
+
+      updateHeaderAvatar();
       if (currentUser) {
+        loadCloudAvatarForUser(currentUser);
         startAuthedSubscriptions();
       } else {
         stopAuthedSubscriptions();
@@ -3566,15 +3871,110 @@ try {
       lookupOrderForTracking(document.getElementById('trackIdInput')?.value);
     });
 
-    // Welcome modal & Auth
-    let welcomeMode = 'login';
-    document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        welcomeMode = tab.getAttribute('data-auth-mode');
-        document.querySelectorAll('[data-auth-mode]').forEach((t) => t.classList.toggle('active', t === tab));
-        document.getElementById('welNameField')?.classList.toggle('hidden', welcomeMode !== 'signup');
-        document.getElementById('welcomeAuthSubmitBtn').textContent = welcomeMode === 'signup' ? t('tab_signup') : t('btn_signin');
+    // 3-Step Booking Wizard Controls
+    document.querySelectorAll('[data-step-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => setBookingStep(Number(btn.getAttribute('data-step-btn'))));
+    });
+    document.querySelectorAll('[data-step-go]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextStep = Number(btn.getAttribute('data-step-go'));
+        setBookingStep(nextStep);
+        document.getElementById('bookingStepper')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
+    });
+
+    // Circular Avatar Dropdown Controls
+    const avatarBtn = document.getElementById('headerAvatarBtn');
+    const avatarMenu = document.getElementById('headerAvatarMenu');
+    const closeAvatarMenu = () => {
+      avatarMenu?.classList.add('hidden');
+      avatarBtn?.setAttribute('aria-expanded', 'false');
+    };
+    avatarBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = avatarMenu?.classList.contains('hidden');
+      avatarMenu?.classList.toggle('hidden', !willOpen);
+      avatarBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('headerAvatarWrap')?.contains(e.target)) closeAvatarMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAvatarMenu();
+    });
+    document.getElementById('ddAccountInfoBtn')?.addEventListener('click', () => {
+      closeAvatarMenu();
+      if (currentUser) switchView('account');
+      else document.getElementById('welcomeModal')?.classList.remove('hidden');
+    });
+    document.getElementById('ddWalletOrdersBtn')?.addEventListener('click', () => {
+      closeAvatarMenu();
+      if (currentUser) switchView('account');
+      else document.getElementById('welcomeModal')?.classList.remove('hidden');
+    });
+    document.getElementById('ddRoleShortcutBtn')?.addEventListener('click', () => {
+      closeAvatarMenu();
+      if (isAnyAdmin()) switchView('dashboard');
+      else if (userRole === 'worker') switchView('worker');
+    });
+    document.getElementById('ddAuthActionBtn')?.addEventListener('click', () => {
+      closeAvatarMenu();
+      if (currentUser) {
+        signOut(auth);
+        showToast(isAr() ? 'تم تسجيل الخروج بنجاح' : 'Signed out');
+      } else {
+        document.getElementById('welcomeModal')?.classList.remove('hidden');
+      }
+    });
+    document.getElementById('headerAvatarUploadInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 200, 0.72);
+        const key = currentUser?.uid || (currentUser?.email || '').toLowerCase() || 'guest';
+        savedAvatarCache[key] = dataUrl;
+        const map = getSavedAvatars();
+        map[key] = dataUrl;
+        try { localStorage.setItem(AVATARS_KEY, JSON.stringify(map)); } catch {}
+        if (db && currentUser?.uid) {
+          setDoc(doc(db, 'profiles', currentUser.uid), { avatarDataUrl: dataUrl, email: currentUser.email || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+        }
+        updateHeaderAvatar();
+        closeAvatarMenu();
+        showToast(isAr() ? 'تم تحديث صورتك الشخصية بنجاح!' : 'Profile photo updated!');
+      } catch {
+        showToast(isAr() ? 'تعذر معالجة الصورة المختارة.' : 'Could not process image.');
+      }
+      e.target.value = '';
+    });
+
+    // Super Admin Live Edit CMS Bar
+    document.getElementById('toggleLiveEditBtn')?.addEventListener('click', () => setLiveEditMode(true));
+    document.getElementById('cancelLiveEditBtn')?.addEventListener('click', () => {
+      setLiveEditMode(false);
+      applyContentOverrides();
+      renderCorePackages();
+      showToast(isAr() ? 'تم إلغاء التعديل المباشر' : 'Live edit cancelled');
+    });
+    document.getElementById('saveLiveEditBtn')?.addEventListener('click', saveLiveEditChanges);
+    document.getElementById('dashOpenLiveEditBtn')?.addEventListener('click', () => {
+      switchView('main', 'hero');
+      setTimeout(() => setLiveEditMode(true), 250);
+    });
+
+    // Welcome modal & Strict Smart Auth
+    let welcomeMode = 'login';
+    const setWelcomeMode = (mode) => {
+      welcomeMode = mode;
+      document.querySelectorAll('[data-auth-mode]').forEach((tabEl) => tabEl.classList.toggle('active', tabEl.getAttribute('data-auth-mode') === mode));
+      document.getElementById('welNameField')?.classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('welcomeAuthRecovery')?.classList.add('hidden');
+      document.getElementById('welcomeAuthError')?.classList.add('hidden');
+      const submit = document.getElementById('welcomeAuthSubmitBtn');
+      if (submit) submit.textContent = mode === 'signup' ? t('tab_signup') : t('btn_signin');
+    };
+    document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+      tab.addEventListener('click', () => setWelcomeMode(tab.getAttribute('data-auth-mode')));
     });
     const dismissWelcome = () => {
       sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
@@ -3582,26 +3982,94 @@ try {
     };
     document.getElementById('closeWelcomeBtn')?.addEventListener('click', dismissWelcome);
     document.getElementById('continueGuestBtn')?.addEventListener('click', dismissWelcome);
+    document.getElementById('welGuestFallbackBtn')?.addEventListener('click', dismissWelcome);
+    document.getElementById('welSwitchToSignupBtn')?.addEventListener('click', () => setWelcomeMode('signup'));
     document.getElementById('openAuthFromAccountBtn')?.addEventListener('click', () => document.getElementById('welcomeModal')?.classList.remove('hidden'));
+    document.getElementById('toggleWelPassword')?.addEventListener('click', () => togglePasswordField('welPassword', 'toggleWelPassword'));
+
+    document.getElementById('welForgotPassBtn')?.addEventListener('click', async () => {
+      const email = (document.getElementById('welEmail')?.value || '').trim();
+      const errEl = document.getElementById('welcomeAuthError');
+      if (!email) {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'يرجى كتابة بريدك الإلكتروني أولاً لإرسال رابط استعادة كلمة المرور.' : 'Please enter your email first.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        errEl?.classList.add('hidden');
+        showToast(isAr() ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك!' : 'Password reset link sent to your email!');
+      } catch {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'تعذر إرسال الرابط — تأكد من صحة البريد الإلكتروني.' : 'Could not send reset email.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    });
 
     document.getElementById('welcomeAuthForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('welcomeAuthError');
-      errEl.classList.add('hidden');
-      const email = document.getElementById('welEmail').value.trim();
+      const recEl = document.getElementById('welcomeAuthRecovery');
+      errEl?.classList.add('hidden');
+      recEl?.classList.add('hidden');
+      const email = document.getElementById('welEmail').value.trim().toLowerCase();
       const pass = document.getElementById('welPassword').value;
+      const fullName = (document.getElementById('welName')?.value || '').trim();
+      if (!email || !pass) {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' : 'Please enter email and password.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
       try {
         if (welcomeMode === 'signup') {
-          await createUserWithEmailAndPassword(auth, email, pass);
+          const cred = await createUserWithEmailAndPassword(auth, email, pass);
+          if (fullName) {
+            await updateProfile(cred.user, { displayName: fullName }).catch(() => {});
+          }
+          recordKnownEmail(email);
           showToast(isAr() ? 'تم إنشاء حسابك بنجاح!' : 'Account created!');
         } else {
           await signInWithEmailAndPassword(auth, email, pass);
+          recordKnownEmail(email);
           showToast(isAr() ? 'تم تسجيل الدخول!' : 'Signed in!');
         }
         dismissWelcome();
       } catch (err) {
-        errEl.textContent = err.message || 'Auth error';
-        errEl.classList.remove('hidden');
+        const code = err?.code || '';
+        const isNotFound = code === 'auth/user-not-found';
+        let treatAsUnregistered = isNotFound;
+        if (!treatAsUnregistered && welcomeMode === 'login' && (code === 'auth/invalid-credential' || code === 'auth/wrong-password')) {
+          const isKnown = email === SUPER_ADMIN_EMAIL.toLowerCase() || getKnownEmails().has(email);
+          if (!isKnown && auth) {
+            try {
+              const methods = await fetchSignInMethodsForEmail(auth, email);
+              if (!methods || methods.length === 0) treatAsUnregistered = true;
+            } catch {
+              // Email Enumeration Protection enabled on project: treat unknown credential as unregistered prompt
+              treatAsUnregistered = code === 'auth/invalid-credential';
+            }
+          }
+        }
+        if (errEl) {
+          if (welcomeMode === 'login' && treatAsUnregistered) {
+            errEl.textContent = 'هذا البريد غير مسجل، يرجى إنشاء حساب جديد أو المتابعة كزائر';
+            recEl?.classList.remove('hidden');
+          } else if (code === 'auth/email-already-in-use') {
+            errEl.textContent = isAr() ? 'هذا البريد مسجل بالفعل — يرجى تسجيل الدخول.' : 'Email already registered. Please sign in.';
+          } else if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+            errEl.textContent = isAr() ? 'كلمة المرور غير صحيحة — يمكنك استخدام «هل نسيت كلمة المرور؟».' : 'Incorrect password. Use Forgot Password if needed.';
+          } else if (code === 'auth/weak-password') {
+            errEl.textContent = isAr() ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.' : 'Password must be at least 6 characters.';
+          } else {
+            errEl.textContent = err.message || 'Auth error';
+          }
+          errEl.classList.remove('hidden');
+        }
       }
     });
 
@@ -3617,17 +4085,42 @@ try {
       e.preventDefault();
       const errEl = document.getElementById('adminLoginError');
       errEl.classList.add('hidden');
+      const email = document.getElementById('adminEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('adminPassword').value;
       try {
-        await signInWithEmailAndPassword(auth, document.getElementById('adminEmail').value.trim(), document.getElementById('adminPassword').value);
+        await signInWithEmailAndPassword(auth, email, pass);
+        recordKnownEmail(email);
         showToast(isAr() ? 'تم تسجيل الدخول' : 'Signed in');
       } catch (err) {
-        errEl.textContent = isAr() ? 'البريد أو كلمة المرور غير صحيحة.' : 'Invalid credentials.';
+        if (err?.code === 'auth/user-not-found') {
+          errEl.textContent = 'هذا البريد غير مسجل، يرجى إنشاء حساب جديد أو المتابعة كزائر';
+        } else {
+          errEl.textContent = isAr() ? 'البريد أو كلمة المرور غير صحيحة.' : 'Invalid credentials.';
+        }
         errEl.classList.remove('hidden');
       }
     });
-    document.getElementById('toggleAdminPassword')?.addEventListener('click', () => {
-      const inp = document.getElementById('adminPassword');
-      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    document.getElementById('toggleAdminPassword')?.addEventListener('click', () => togglePasswordField('adminPassword', 'toggleAdminPassword'));
+    document.getElementById('adminForgotPassBtn')?.addEventListener('click', async () => {
+      const email = (document.getElementById('adminEmail')?.value || '').trim();
+      const errEl = document.getElementById('adminLoginError');
+      if (!email) {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'يرجى كتابة بريدك الإلكتروني أولاً لاستعادة كلمة المرور.' : 'Enter your email first.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        errEl?.classList.add('hidden');
+        showToast(isAr() ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك!' : 'Password reset link sent!');
+      } catch {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'تعذر إرسال رابط الاستعادة — تحقق من البريد.' : 'Could not send reset email.';
+          errEl.classList.remove('hidden');
+        }
+      }
     });
     document.getElementById('adminLoginBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
     document.getElementById('dashBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
@@ -3657,6 +4150,20 @@ try {
     document.getElementById('bookingsSearch')?.addEventListener('input', renderAdminBookings);
     document.getElementById('bookingsStatusFilter')?.addEventListener('change', renderAdminBookings);
     document.getElementById('refreshBookingsBtn')?.addEventListener('click', renderAdminBookings);
+
+    // Save core package prices immediately (Admin Tab 2)
+    document.getElementById('saveCorePricesBtn')?.addEventListener('click', async () => {
+      document.querySelectorAll('[data-core-price-id]').forEach((inp) => {
+        const pkg = state.corePackages.find((p) => p.id === inp.getAttribute('data-core-price-id'));
+        if (pkg && Number(inp.value) > 0) pkg.price = Number(inp.value);
+      });
+      saveState();
+      await syncSiteSettingsToCloud();
+      renderCorePackages();
+      populateBookingPackageOptions();
+      updateBookingSummary();
+      showToast(isAr() ? 'تم حفظ ونشر الأسعار فوراً لكل الزوار!' : 'Package prices saved & published!');
+    });
 
     // Quick settings save (with strict UAE Mbank IBAN validator)
     document.getElementById('quickSettingsForm')?.addEventListener('submit', (e) => {
