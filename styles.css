@@ -347,9 +347,9 @@ a {
 
 .brand-en {
   font-family: var(--font-latin);
-  font-size: 0.65rem;
+  font-size: 0.58rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.04em;
   color: var(--gold-bright);
   opacity: 0.92;
   text-transform: uppercase;
@@ -3146,7 +3146,79 @@ html[dir="ltr"] .chatbot-widget {
 }
 
 .coupon-feedback.info {
-  color: var(--text-silver, #cbd5e1);
+  color: var(--gold-bright, #e5c35c);
+}
+
+.coupon-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.coupon-quick-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.coupon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.08);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  max-width: 100%;
+}
+
+.coupon-chip:hover {
+  border-color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.18);
+  transform: translateY(-1px);
+}
+
+.coupon-chip.active {
+  border-style: solid;
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.16);
+  color: #bbf7d0;
+}
+
+.coupon-chip-pct {
+  color: var(--gold-bright);
+  font-family: var(--font-latin);
+}
+
+.coupon-chip.active .coupon-chip-pct {
+  color: #86efac;
+}
+
+.track-order-id-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+}
+
+.track-order-id-bar code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  word-break: break-all;
 }
 
 .payment-options {
@@ -4204,7 +4276,8 @@ html, body {
     font-size: 0.88rem;
   }
   .brand-text .brand-en {
-    font-size: 0.56rem;
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
   }
   .header-role-btn,
   .header-cta {

@@ -28,6 +28,8 @@ import {
   updateDoc,
   deleteDoc,
   onSnapshot,
+  query,
+  where,
   serverTimestamp,
   enableIndexedDbPersistence
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
@@ -65,6 +67,7 @@ try {
   const OFFICIAL_LICENSE = '1386653';
   const STORAGE_KEY = 'al_sahm_al_fedi_ultimate_v3';
   const DRAFTS_KEY = 'al_sahm_offline_drafts_v1';
+  const LOCAL_ORDERS_KEY = 'al_sahm_local_orders_v1';
   const PROFILE_KEY = 'al_sahm_saved_profile_v1';
   const WELCOME_SEEN_KEY = 'al_sahm_welcome_dismissed_v1';
   const RATE_KEY = 'al_sahm_last_submit_ts';
@@ -72,8 +75,17 @@ try {
   const STAGES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل'];
   const ALL_STATUSES = ['جديد', 'مؤكد', 'في الطريق', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
 
+  const TRACK_STAGE_LABELS_AR = {
+    'جديد': 'تم استلام الطلب',
+    'مؤكد': 'مؤكد',
+    'في الطريق': 'في الطريق إليك',
+    'قيد التنفيذ': 'قيد التنفيذ',
+    'مكتمل': 'مكتمل',
+    'ملغي': 'ملغي'
+  };
+
   const STAGE_LABELS_EN = {
-    'جديد': 'New',
+    'جديد': 'Order Received',
     'مؤكد': 'Confirmed',
     'في الطريق': 'On the Way',
     'قيد التنفيذ': 'Washing',
@@ -995,6 +1007,7 @@ try {
     renderAddons();
     renderOffersSection();
     populateBookingPackageOptions();
+    renderActiveCouponChips();
     updateBookingSummary();
     if (currentView === 'dashboard') renderAdminActiveTab();
     if (currentView === 'account') renderCustomerAccount();
@@ -1164,6 +1177,29 @@ try {
     updateOfflineBanner();
   }
 
+  function getLocalOrders() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || '[]'); } catch { return []; }
+  }
+
+  function saveLocalOrder(order) {
+    if (!order || (!order.id && !order.orderId)) return;
+    const key = order.id || order.orderId;
+    const normalized = { ...order, id: key, orderId: order.orderId || key };
+    const list = getLocalOrders().filter((o) => o && o.id !== key && o.orderId !== key);
+    list.unshift(normalized);
+    const trimmed = list.slice(0, 50);
+    try {
+      localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(trimmed));
+    } catch {
+      // If quota exceeded due to compressed photo dataUrl, save lightweight copy without photos
+      const lite = trimmed.map(({ beforePhoto, afterPhoto, ...rest }) => rest);
+      try { localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(lite)); } catch {}
+    }
+    const existingIdx = bookings.findIndex((b) => b.id === key || b.orderId === key);
+    if (existingIdx >= 0) bookings[existingIdx] = normalized;
+    else bookings.unshift(normalized);
+  }
+
   function getOfflineDrafts() {
     try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]'); } catch { return []; }
   }
@@ -1267,13 +1303,20 @@ try {
     let syncedCount = 0;
     for (const draft of drafts) {
       try {
-        const ref = await addDoc(collection(db, 'bookings'), {
+        const newDocRef = doc(collection(db, 'bookings'));
+        const syncedOrder = {
           ...draft,
-          createdAt: serverTimestamp(),
+          id: newDocRef.id,
+          orderId: newDocRef.id,
           syncedFromOffline: true
+        };
+        await setDoc(newDocRef, {
+          ...syncedOrder,
+          createdAt: serverTimestamp()
         });
+        saveLocalOrder(syncedOrder);
         syncedCount++;
-        sendEmailJsNotification({ ...draft, id: ref.id });
+        sendEmailJsNotification(syncedOrder);
       } catch {
         remaining.push(draft);
       }
@@ -1452,6 +1495,64 @@ try {
       sel.value = type === 'دفع رباعي' ? 'pkg-suv' : 'pkg-sedan';
     }
     updateBookingSummary();
+  }
+
+  // ---------- Active Coupon Helpers & Quick-Click Chips ----------
+  function getActiveCoupons() {
+    const today = new Date().toISOString().slice(0, 10);
+    return (Array.isArray(state.coupons) ? state.coupons : []).filter(
+      (c) => c && c.active && c.code && (!c.expiry || c.expiry >= today)
+    );
+  }
+
+  function applyCouponObj(coupon, feedbackEl) {
+    if (!coupon) return;
+    appliedCoupon = coupon;
+    const input = document.getElementById('bookCoupon');
+    if (input) input.value = coupon.code;
+    const fb = feedbackEl || document.getElementById('couponFeedback');
+    if (fb) {
+      fb.className = 'coupon-feedback';
+      fb.textContent = isAr()
+        ? `تم تطبيق خصم ${coupon.percent}% (${coupon.code})!`
+        : `Applied ${coupon.percent}% OFF (${coupon.code})!`;
+    }
+    renderActiveCouponChips();
+    updateBookingSummary();
+  }
+
+  function renderActiveCouponChips() {
+    const wrap = document.getElementById('activeCouponChips');
+    if (!wrap) return;
+    const activeList = getActiveCoupons();
+    if (!activeList.length) {
+      wrap.innerHTML = '';
+      wrap.classList.add('hidden');
+      return;
+    }
+    const label = isAr() ? 'كوبونات متاحة (اضغط للتطبيق الفوري):' : 'Available codes (tap to apply):';
+    wrap.innerHTML = `
+      <span class="coupon-quick-label">${label}</span>
+      ${activeList
+        .map((c) => {
+          const isActive = appliedCoupon && appliedCoupon.code.toUpperCase() === c.code.toUpperCase();
+          return `<button type="button" class="coupon-chip ${isActive ? 'active' : ''}" data-quick-coupon="${escapeHtml(c.code)}">
+            <span class="ltr">${escapeHtml(c.code)}</span>
+            <span class="coupon-chip-pct">-${escapeHtml(c.percent)}%</span>
+          </button>`;
+        })
+        .join('')}`;
+    wrap.classList.remove('hidden');
+    wrap.querySelectorAll('[data-quick-coupon]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetCode = btn.getAttribute('data-quick-coupon');
+        const found = activeList.find((c) => c.code === targetCode);
+        if (found) {
+          applyCouponObj(found);
+          showToast(isAr() ? `تم تطبيق كوبون ${found.code} (${found.percent}%)!` : `Applied ${found.code} (${found.percent}%)!`);
+        }
+      });
+    });
   }
 
   // ---------- Live Pricing Engine (Add-ons + Fleet Discount + Coupon + 5% VAT) ----------
@@ -1897,11 +1998,52 @@ try {
     if (submitBtn) submitBtn.disabled = true;
     sessionStorage.setItem(RATE_KEY, String(Date.now()));
 
+    const finalizeBookingUi = (finalOrder) => {
+      lastSavedBooking = finalOrder;
+      saveLocalOrder(finalOrder);
+      saveCustomerProfile();
+
+      const savedId = finalOrder.id;
+      const trackUrl = `${location.origin}${location.pathname}?track=${encodeURIComponent(savedId)}`;
+      const waMsg = composeBookingMessage(savedId);
+      const waUrl = buildWaUrl(waMsg);
+
+      const fb = document.getElementById('bookingFeedback');
+      if (fb) {
+        fb.innerHTML = `
+          <strong>${isAr() ? 'تم استلام طلبك بنجاح!' : 'Order received successfully!'}</strong><br/>
+          ${isAr() ? 'رقم الطلب:' : 'Order ID:'} <code class="inline-code">${escapeHtml(savedId)}</code>
+          <button type="button" class="btn btn-ghost btn-sm" id="fbCopyOrderIdBtn" style="margin-inline-start:6px;padding:3px 10px;">${isAr() ? 'نسخ' : 'Copy'}</button><br/>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <a class="btn btn-wa btn-sm" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب الآن' : 'Open WhatsApp'}</a>
+            <button type="button" class="btn btn-gold btn-sm" id="fbInvoiceBtn">${isAr() ? 'الفاتورة الضريبية' : 'Tax Invoice'}</button>
+            <button type="button" class="btn btn-silver-outline btn-sm" id="fbIcsBtn">${isAr() ? 'إضافة للتقويم' : 'Add .ics'}</button>
+            <a class="btn btn-ghost btn-sm" href="${escapeHtml(trackUrl)}">${isAr() ? 'رابط التتبع الحي' : 'Live Tracking'}</a>
+          </div>`;
+        fb.classList.add('visible');
+        document.getElementById('fbCopyOrderIdBtn')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(savedId).catch(() => {});
+          showToast(isAr() ? 'تم نسخ رقم الطلب!' : 'Order ID copied!');
+        });
+        document.getElementById('fbInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(lastSavedBooking));
+        document.getElementById('fbIcsBtn')?.addEventListener('click', () => downloadIcsFile(lastSavedBooking));
+      }
+
+      // Immediately open Live 5-Stage Tracking on Stage 1 ("تم استلام الطلب")
+      const trackInput = document.getElementById('trackIdInput');
+      if (trackInput) trackInput.value = savedId;
+      lookupOrderForTracking(savedId, finalOrder);
+      document.getElementById('track')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
     let savedId = '';
     try {
       if (!navigator.onLine || !db) {
-        saveOfflineDraft(payload);
         savedId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
+        const localOrder = { ...payload, id: savedId, orderId: savedId };
+        saveOfflineDraft(localOrder);
+        finalizeBookingUi(localOrder);
+        showToast(isAr() ? 'تم استلام طلبك وحفظه محلياً للمزامنة التلقائية!' : 'Order saved offline for auto-sync!');
       } else {
         // Deduct from wallet if selected
         if (payMethod === 'رصيد الباقة' && currentUser?.email) {
@@ -1916,43 +2058,21 @@ try {
           await updateDoc(wRef, { credits: credits - pricing.carCount, updatedAt: serverTimestamp() });
         }
 
-        const docRef = await addDoc(collection(db, 'bookings'), { ...payload, createdAt: serverTimestamp() });
-        savedId = docRef.id;
-        sendEmailJsNotification({ ...payload, id: savedId });
-      }
-
-      lastSavedBooking = { ...payload, id: savedId };
-      saveCustomerProfile();
-
-      const trackUrl = `${location.origin}${location.pathname}?track=${savedId}`;
-      const waMsg = composeBookingMessage(savedId);
-      const waUrl = buildWaUrl(waMsg);
-
-      const fb = document.getElementById('bookingFeedback');
-      if (fb) {
-        fb.innerHTML = `
-          <strong>${isAr() ? 'تم تسجيل طلبك بنجاح!' : 'Booking confirmed!'}</strong><br/>
-          ${isAr() ? 'رقم الطلب:' : 'Order ID:'} <code class="inline-code">${escapeHtml(savedId)}</code><br/>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-            <a class="btn btn-wa btn-sm" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب الآن' : 'Open WhatsApp'}</a>
-            <button type="button" class="btn btn-gold btn-sm" id="fbInvoiceBtn">${isAr() ? 'الفاتورة الضريبية' : 'Tax Invoice'}</button>
-            <button type="button" class="btn btn-silver-outline btn-sm" id="fbIcsBtn">${isAr() ? 'إضافة للتقويم' : 'Add .ics'}</button>
-            <a class="btn btn-ghost btn-sm" href="${escapeHtml(trackUrl)}">${isAr() ? 'رابط التتبع الحي' : 'Live Tracking'}</a>
-          </div>`;
-        fb.classList.add('visible');
-        document.getElementById('fbInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(lastSavedBooking));
-        document.getElementById('fbIcsBtn')?.addEventListener('click', () => downloadIcsFile(lastSavedBooking));
-      }
-
-      showToast(isAr() ? 'تم حفظ الطلب بنجاح!' : 'Booking saved successfully!');
-      if (navigator.onLine) {
-        const w = window.open(waUrl, '_blank', 'noopener,noreferrer');
-        if (!w) showToast(isAr() ? 'اضغط زر واتساب أسفل النموذج لإرسال الرسالة' : 'Tap the WhatsApp button below to send.');
+        const newDocRef = doc(collection(db, 'bookings'));
+        savedId = newDocRef.id;
+        const finalOrder = { ...payload, id: savedId, orderId: savedId };
+        await setDoc(newDocRef, { ...finalOrder, createdAt: serverTimestamp() });
+        finalizeBookingUi(finalOrder);
+        sendEmailJsNotification(finalOrder);
+        showToast(isAr() ? 'تم استلام الطلب وحفظه بنجاح!' : 'Order received and saved!');
       }
     } catch (err) {
       console.warn('Save booking fallback to offline:', err);
-      saveOfflineDraft(payload);
-      showToast(isAr() ? 'تم الحفظ محلياً للمزامنة فور عودة الاتصال.' : 'Saved offline for auto-sync.');
+      savedId = savedId || `LOCAL-${Date.now().toString(36).toUpperCase()}`;
+      const fallbackOrder = { ...payload, id: savedId, orderId: savedId, pendingSync: true };
+      saveOfflineDraft(fallbackOrder);
+      finalizeBookingUi(fallbackOrder);
+      showToast(isAr() ? 'تم حفظ الطلب محلياً وفتح التتبع المباشر.' : 'Order saved locally and tracking opened.');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
@@ -2023,25 +2143,65 @@ try {
   }
 
   // ---------- 5-Stage Live Tracking (?track=ID) + Star Rating ----------
-  async function lookupOrderForTracking(rawId) {
+  async function lookupOrderForTracking(rawId, instantOrder = null) {
     const cleanId = String(rawId || '').trim();
     if (!cleanId) return;
+    const upper = cleanId.toUpperCase();
     const wrap = document.getElementById('trackResultWrap');
     const empty = document.getElementById('trackEmptyMsg');
     if (!wrap) return;
     empty?.classList.add('hidden');
     wrap.classList.remove('hidden');
-    wrap.innerHTML = `<div class="track-empty">${isAr() ? 'جاري البحث عن الطلب...' : 'Searching order...'}</div>`;
 
-    let found = bookings.find((b) => b.id === cleanId || b.id.toUpperCase().startsWith(cleanId.toUpperCase()));
-    if (!found && db) {
+    const matchesOrder = (o) => {
+      if (!o) return false;
+      const oid = String(o.id || '').trim();
+      const ordId = String(o.orderId || '').trim();
+      const oidU = oid.toUpperCase();
+      const ordU = ordId.toUpperCase();
+      return (
+        oid === cleanId ||
+        ordId === cleanId ||
+        (oidU && oidU === upper) ||
+        (ordU && ordU === upper) ||
+        (upper.length >= 4 && ((oidU && oidU.startsWith(upper)) || (ordU && ordU.startsWith(upper))))
+      );
+    };
+
+    let found = instantOrder && matchesOrder(instantOrder) ? instantOrder : null;
+    if (!found) found = bookings.find(matchesOrder) || null;
+    if (!found) found = getLocalOrders().find(matchesOrder) || null;
+    if (!found) found = getOfflineDrafts().find(matchesOrder) || null;
+    if (!found && lastSavedBooking && matchesOrder(lastSavedBooking)) found = lastSavedBooking;
+
+    if (!found && db && navigator.onLine) {
+      wrap.innerHTML = `<div class="track-empty">${isAr() ? 'جاري البحث عن الطلب...' : 'Searching order...'}</div>`;
       try {
         const snap = await getDoc(doc(db, 'bookings', cleanId));
-        if (snap.exists()) found = { id: snap.id, ...snap.data() };
+        if (snap.exists()) {
+          const data = snap.data();
+          found = { ...data, id: snap.id, orderId: data.orderId || snap.id };
+        }
       } catch {}
-    }
-    if (!found && lastSavedBooking && (lastSavedBooking.id === cleanId || lastSavedBooking.id.startsWith(cleanId))) {
-      found = lastSavedBooking;
+      if (!found) {
+        try {
+          const qSnap = await getDocs(query(collection(db, 'bookings'), where('orderId', '==', cleanId)));
+          if (!qSnap.empty) {
+            const d = qSnap.docs[0];
+            found = { ...d.data(), id: d.id, orderId: d.data().orderId || d.id };
+          }
+        } catch {}
+      }
+      if (!found) {
+        try {
+          const qSnap2 = await getDocs(query(collection(db, 'bookings'), where('id', '==', cleanId)));
+          if (!qSnap2.empty) {
+            const d = qSnap2.docs[0];
+            found = { ...d.data(), id: d.id, orderId: d.data().orderId || d.id };
+          }
+        } catch {}
+      }
+      if (found) saveLocalOrder(found);
     }
 
     if (!found) {
@@ -2049,23 +2209,41 @@ try {
       return;
     }
 
+    const displayOrderId = found.orderId || found.id || '';
     const stageIdx = Math.max(0, STAGES.indexOf(found.status || 'جديد'));
+    const curStageLabel = isAr()
+      ? (TRACK_STAGE_LABELS_AR[found.status || 'جديد'] || found.status || 'تم استلام الطلب')
+      : (STAGE_LABELS_EN[found.status || 'جديد'] || found.status || 'Order Received');
     const beforeSrc = safeUrl(found.beforePhoto);
     const afterSrc = safeUrl(found.afterPhoto);
     const curRating = Number(found.rating || 0);
+    const waFollowUrl = buildWaUrl(
+      isAr()
+        ? `مرحباً السهم الفضي، أتابع طلبي رقم: ${displayOrderId}`
+        : `Hello Al Sahm Al Fedi, following up on my order ID: ${displayOrderId}`
+    );
 
     wrap.innerHTML = `
       <div class="dash-offer-item">
         <div class="dash-offer-top">
           <div>
             <div class="dash-offer-title">${escapeHtml(found.customerName || '—')} · ${escapeHtml(found.plateNumber || '')}</div>
-            <div class="dash-offer-meta">#${escapeHtml(found.id.slice(0, 10).toUpperCase())} · ${escapeHtml(found.location || '')}</div>
+            <div class="dash-offer-meta">#${escapeHtml(String(displayOrderId).slice(0, 10).toUpperCase())} · ${escapeHtml(found.location || '')}</div>
           </div>
-          <span class="status-pill status-active">${escapeHtml(isAr() ? (found.status || 'جديد') : (STAGE_LABELS_EN[found.status] || found.status))}</span>
+          <span class="status-pill status-active">${escapeHtml(curStageLabel)}</span>
+        </div>
+
+        <div class="track-order-id-bar">
+          <span style="font-size:0.8rem;color:var(--text-muted);font-weight:700;">${isAr() ? 'رقم الطلب:' : 'Order ID:'}</span>
+          <code dir="ltr">${escapeHtml(displayOrderId)}</code>
+          <button type="button" class="btn btn-silver-outline btn-sm" id="copyTrackOrderIdBtn">${isAr() ? 'نسخ الرقم' : 'Copy ID'}</button>
         </div>
 
         <div class="track-stages">
-          ${STAGES.map((st, idx) => `<div class="track-stage ${idx < stageIdx ? 'done' : idx === stageIdx ? 'current' : ''}">${idx + 1}. ${escapeHtml(isAr() ? st : STAGE_LABELS_EN[st])}</div>`).join('')}
+          ${STAGES.map((st, idx) => {
+            const label = isAr() ? (TRACK_STAGE_LABELS_AR[st] || st) : (STAGE_LABELS_EN[st] || st);
+            return `<div class="track-stage ${idx < stageIdx ? 'done' : idx === stageIdx ? 'current' : ''}">${idx + 1}. ${escapeHtml(label)}</div>`;
+          }).join('')}
         </div>
 
         <div class="dash-offer-meta">
@@ -2082,6 +2260,7 @@ try {
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
           <button type="button" class="btn btn-gold btn-sm" id="trackOpenInvoiceBtn">${isAr() ? 'عرض وطباعة الفاتورة الضريبية' : 'View Tax Invoice'}</button>
+          <a class="btn btn-wa btn-sm" href="${escapeHtml(waFollowUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب' : 'WhatsApp'}</a>
           ${found.googleMapsUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(safeUrl(found.googleMapsUrl))}" target="_blank" rel="noopener noreferrer">${isAr() ? 'موقع الموقف على الخريطة' : 'Google Maps'}</a>` : ''}
         </div>
 
@@ -2098,6 +2277,10 @@ try {
           </div>` : ''}
       </div>`;
 
+    document.getElementById('copyTrackOrderIdBtn')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(displayOrderId).catch(() => {});
+      showToast(isAr() ? 'تم نسخ رقم الطلب!' : 'Order ID copied!');
+    });
     document.getElementById('trackOpenInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(found));
 
     let chosenStar = curRating || 5;
@@ -2687,7 +2870,7 @@ try {
       cList.querySelectorAll('[data-cp-tog]').forEach((b) =>
         b.addEventListener('click', () => {
           const c = state.coupons.find((x) => x.id === b.getAttribute('data-cp-tog'));
-          if (c) { c.active = !c.active; saveState(); syncSiteSettingsToCloud(); renderAdminSubsAndCoupons(); }
+          if (c) { c.active = !c.active; saveState(); syncSiteSettingsToCloud(); renderAdminSubsAndCoupons(); renderActiveCouponChips(); }
         })
       );
       cList.querySelectorAll('[data-cp-del]').forEach((b) =>
@@ -2696,6 +2879,7 @@ try {
           saveState();
           syncSiteSettingsToCloud();
           renderAdminSubsAndCoupons();
+          renderActiveCouponChips();
         })
       );
     }
@@ -3041,6 +3225,7 @@ try {
       renderCorePackages();
       renderOffersSection();
       populateBookingPackageOptions();
+      renderActiveCouponChips();
       updateBookingSummary();
       syncContactLinks();
       if (currentView === 'dashboard') renderAdminActiveTab();
@@ -3302,33 +3487,49 @@ try {
       }
     });
 
-    // Coupon apply
+    // Coupon quick chips & apply
+    renderActiveCouponChips();
+    document.getElementById('bookCoupon')?.addEventListener('input', (ev) => {
+      if (!ev.target.value.trim() && appliedCoupon) {
+        appliedCoupon = null;
+        const fb = document.getElementById('couponFeedback');
+        if (fb) { fb.textContent = ''; fb.className = 'coupon-feedback'; }
+        renderActiveCouponChips();
+        updateBookingSummary();
+      }
+    });
     document.getElementById('applyCouponBtn')?.addEventListener('click', () => {
       const input = document.getElementById('bookCoupon');
       const code = (input?.value || '').trim().toUpperCase();
       const fb = document.getElementById('couponFeedback');
+      const activeList = getActiveCoupons();
       if (!code) {
-        appliedCoupon = null;
-        if (fb) {
-          fb.className = 'coupon-feedback info';
-          fb.textContent = isAr() ? 'يرجى كتابة الكود أولاً' : 'Please enter a code first';
+        if (activeList.length > 0) {
+          applyCouponObj(activeList[0], fb);
+          showToast(isAr() ? `تم تطبيق كوبون ${activeList[0].code} تلقائياً!` : `Auto-applied ${activeList[0].code}!`);
+        } else {
+          appliedCoupon = null;
+          if (fb) {
+            fb.className = 'coupon-feedback info';
+            fb.textContent = isAr() ? 'لا توجد أكواد خصم متاحة حالياً — يمكنك إكمال الحجز مباشرة' : 'No active promo codes right now — you can continue booking';
+          }
+          renderActiveCouponChips();
+          updateBookingSummary();
         }
-        input?.focus();
-        updateBookingSummary();
         return;
       }
-      const found = state.coupons.find((c) => c.code.toUpperCase() === code && c.active);
-      const today = new Date().toISOString().slice(0, 10);
-      if (found && (!found.expiry || found.expiry >= today)) {
-        appliedCoupon = found;
-        fb.className = 'coupon-feedback';
-        fb.textContent = isAr() ? `تم تطبيق خصم ${found.percent}%!` : `Applied ${found.percent}% OFF!`;
+      const found = activeList.find((c) => c.code.toUpperCase() === code);
+      if (found) {
+        applyCouponObj(found, fb);
       } else {
         appliedCoupon = null;
-        fb.className = 'coupon-feedback error';
-        fb.textContent = isAr() ? 'كود غير صالح أو منتهي الصلاحية.' : 'Invalid or expired coupon.';
+        if (fb) {
+          fb.className = 'coupon-feedback error';
+          fb.textContent = isAr() ? 'كود غير صالح أو منتهي الصلاحية.' : 'Invalid or expired coupon.';
+        }
+        renderActiveCouponChips();
+        updateBookingSummary();
       }
-      updateBookingSummary();
     });
 
     // Profile save/load
@@ -3754,6 +3955,7 @@ try {
       saveState();
       syncSiteSettingsToCloud();
       renderAdminSubsAndCoupons();
+      renderActiveCouponChips();
       showToast(`تمت إضافة الكوبون ${code}`);
     });
 
