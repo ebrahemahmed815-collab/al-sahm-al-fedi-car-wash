@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Identity Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userEmail() {
+      return isSignedIn() && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isSuperAdmin() {
+      return userEmail() == 'ebrahemahmed815@gmail.com';
+    }
+
+    // ---------- Validation Helpers ----------
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidBookingStatus(st) {
+      return st in ['جديد', 'مؤكد', 'في الطريق', 'وصلت للموقع', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
+    }
+
+    function isValidNewBooking(d) {
+      return isStr(d.customerName, 2, 120)
+        && isStr(d.phone, 7, 30)
+        && isStr(d.plateNumber, 1, 30)
+        && isStr(d.location, 2, 200)
+        && isOptStr(d, 'customerEmail', 160)
+        && isOptStr(d, 'customerUid', 128)
+        && isOptStr(d, 'tower', 120)
+        && isOptStr(d, 'slot', 60)
+        && isOptStr(d, 'notes', 1000)
+        && isOptStr(d, 'mbankRef', 120)
+        && isOptStr(d, 'vehicleType', 60)
+        && isOptStr(d, 'vehicleColor', 60)
+        && isOptStr(d, 'packageName', 160)
+        && isOptStr(d, 'beforePhoto', 900000)
+        && isOptStr(d, 'afterPhoto', 900000)
+        && isOptStr(d, 'reviewText', 1000)
+        && (!('totalAmount' in d) || (d.totalAmount is number && d.totalAmount >= 0 && d.totalAmount <= 100000))
+        && (!('carCount' in d) || (d.carCount is number && d.carCount >= 1 && d.carCount <= 100))
+        && d.status == 'جديد'
+        && (!('isPaid' in d) || d.isPaid == false)
+        && (!('mbankVerified' in d) || d.mbankVerified == false)
+        && (!('assignedWorkerEmail' in d) || d.assignedWorkerEmail == '')
+        && (!('rating' in d) || d.rating == 0)
+        && (!('customerUid' in d) || d.customerUid == '' || (isSignedIn() && d.customerUid == request.auth.uid));
+    }
+
+    function isAssignedWorkerUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isSignedIn()
+        && ('assignedWorkerEmail' in resource.data)
+        && resource.data.assignedWorkerEmail is string
+        && resource.data.assignedWorkerEmail != ''
+        && resource.data.assignedWorkerEmail.lower() == userEmail()
+        && changed.hasOnly(['status', 'beforePhoto', 'afterPhoto', 'updatedAt', 'updatedBy'])
+        && (!('status' in changed) || isValidBookingStatus(request.resource.data.status))
+        && (!('beforePhoto' in changed) || isOptStr(request.resource.data, 'beforePhoto', 900000))
+        && (!('afterPhoto' in changed) || isOptStr(request.resource.data, 'afterPhoto', 900000))
+        && (!('updatedBy' in changed) || (request.resource.data.updatedBy is string && request.resource.data.updatedBy.lower() == userEmail()));
+    }
+
+    function isCustomerRatingUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['rating', 'reviewText'])
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && isOptStr(request.resource.data, 'reviewText', 1000);
+    }
+
+    function isValidWalletDeduction(emailId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isSignedIn()
+        && userEmail() == emailId
+        && changed.hasOnly(['credits', 'updatedAt'])
+        && request.resource.data.credits is number
+        && resource.data.credits is number
+        && request.resource.data.credits >= 0
+        && request.resource.data.credits < resource.data.credits;
+    }
+
+    function isValidProfile(d) {
+      return d.keys().hasOnly(['avatarDataUrl', 'email', 'updatedAt'])
+        && isOptStr(d, 'avatarDataUrl', 500000)
+        && isOptStr(d, 'email', 160);
+    }
+
+    function isValidQuote(d) {
+      return isStr(d.company, 2, 160)
+        && isStr(d.phone, 7, 30)
+        && isOptStr(d, 'contact', 120)
+        && isOptStr(d, 'email', 160)
+        && isOptStr(d, 'ref', 40)
+        && (!('cars' in d) || (d.cars is number && d.cars >= 1 && d.cars <= 10000))
+        && (!('freq' in d) || (d.freq is number && d.freq >= 1 && d.freq <= 31))
+        && (!('totalMonthly' in d) || (d.totalMonthly is number && d.totalMonthly >= 0 && d.totalMonthly <= 5000000));
+    }
+
+    // ---------- Public Site Settings & CMS ----------
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /site_content/{docId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /packages/{docId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /coupons/{docId} {
+      allow read: if true;
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+            && request.resource.data.usedCount is number);
+    }
+
+    // ---------- Bookings ----------
+    // Guests can track an order by exact unguessable Order ID (get) and create new validated orders.
+    // Collection listing is restricted to Super Admin, the booking owner, or the assigned worker.
+    match /bookings/{bookingId} {
+      allow get: if true;
+      allow list: if isSuperAdmin()
+        || (isSignedIn() && (
+              ('customerUid' in resource.data && resource.data.customerUid == request.auth.uid)
+              || ('customerEmail' in resource.data && resource.data.customerEmail is string && resource.data.customerEmail.lower() == userEmail())
+              || ('assignedWorkerEmail' in resource.data && resource.data.assignedWorkerEmail is string && resource.data.assignedWorkerEmail.lower() == userEmail())
+            ));
+      allow create: if isValidNewBooking(request.resource.data);
+      allow update: if isSuperAdmin() || isAssignedWorkerUpdate() || isCustomerRatingUpdate();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ---------- Field Workers ----------
+    // Authenticated users read workers solely to resolve role on sign-in; only Super Admin manages records.
+    match /workers/{workerId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // ---------- Accounting Expenses (Super Admin Only) ----------
+    match /expenses/{expenseId} {
+      allow read, create, update, delete: if isSuperAdmin();
+    }
+
+    // ---------- B2B Quotations (Public Create, Super Admin Read/Manage) ----------
+    match /quotes/{quoteId} {
+      allow create: if isValidQuote(request.resource.data);
+      allow read, update, delete: if isSuperAdmin();
+    }
+
+    // ---------- Customer Wallets (Keyed by Lowercase Email) ----------
+    // Customers can only read their own wallet and deduct credits (never add credits).
+    match /wallets/{emailId} {
+      allow read: if isSuperAdmin() || (isSignedIn() && userEmail() == emailId);
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin() || isValidWalletDeduction(emailId);
+    }
+
+    // ---------- User Profiles & Avatars (Keyed by Auth UID) ----------
+    match /profiles/{userId} {
+      allow read: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId && isValidProfile(request.resource.data));
+      allow delete: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    match /users/{userId} {
+      allow read, write: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // ---------- Default Deny ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
