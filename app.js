@@ -18,6 +18,7 @@ import {
   sendPasswordResetEmail,
   fetchSignInMethodsForEmail,
   updateProfile,
+  updatePassword,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 import {
@@ -76,6 +77,9 @@ try {
   const KNOWN_EMAILS_KEY = 'al_sahm_registered_emails_v1';
   const WELCOME_SEEN_KEY = 'al_sahm_welcome_dismissed_v1';
   const RATE_KEY = 'al_sahm_last_submit_ts';
+  const ACTIVE_ORDER_KEY = 'al_sahm_active_order_v1';
+  const ORDER_COUNTER_KEY = 'al_sahm_order_seq_v1';
+  const PUBLIC_SITE_URL = 'https://alsahmalfedicarwash.com';
 
   const STAGES = ['جديد', 'في الطريق', 'وصلت للموقع', 'قيد التنفيذ', 'مكتمل'];
   const ALL_STATUSES = ['جديد', 'مؤكد', 'في الطريق', 'وصلت للموقع', 'قيد التنفيذ', 'مكتمل', 'ملغي'];
@@ -89,7 +93,7 @@ try {
 
   const TRACK_STAGE_LABELS_AR = {
     'جديد': 'تم استلام الطلب',
-    'مؤكد': 'تم استلام الطلب',
+    'مؤكد': 'تم قبول وتأكيد الطلب',
     'في الطريق': 'في الطريق إليك',
     'وصلت للموقع': 'وصلت للموقع',
     'قيد التنفيذ': 'جاري الغسيل',
@@ -312,14 +316,14 @@ try {
       cta_track_order: 'تتبع طلبك',
       install_app: 'تثبيت التطبيق',
       weather_cta: 'احجز الآن',
-      offline_banner: 'وضع عدم الاتصال (المواقف السفلية) — يتم حفظ الحجوزات محلياً ومزامنتها فور عودة الشبكة.',
-      sync_now: 'مزامنة الآن',
+      offline_banner: '',
+      sync_now: 'تحديث',
       hero_title: 'خدمات غسيل وتلميع السيارات في المواقف بدبي أينما كنت',
       hero_subtitle: 'عناية احترافية فاخرة تصل إلى موقف سيارتك في الأبراج والمكاتب والمنازل بجميع مناطق دبي، مع تتبع حي من 5 مراحل وفاتورة ضريبية معتمدة.',
       trust_1_t: 'رخصة مهنية رسمية',
       dubai_lic: 'License No:',
       trust_2_t: 'تغطية كافة مواقف دبي',
-      trust_2_d: 'يعمل حتى في المواقف السفلية بلا شبكة',
+      trust_2_d: 'نصلك إلى موقفك في الأبراج والمنازل والمكاتب بدبي',
       trust_3_t: 'فاتورة ضريبية معتمدة',
       trust_3_d: 'تتبع حي من 5 مراحل وفاتورة QR فورية',
       apply_recommended: 'اختر الباقة المقترحة',
@@ -348,7 +352,7 @@ try {
       filter_promo: 'أساطيل وترويج',
       booking_kicker: 'الحجز الفوري الذكي',
       booking_title: 'احجز الآن مع GPS ومسح اللوحة الفوري',
-      booking_sub: 'يدعم العمل بلا إنترنت في المواقف السفلية، الإدخال الصوتي، كوبونات الخصم، تحويل Mbank، وحفظ الموعد في تقويم هاتفك.',
+      booking_sub: 'إدخال صوتي سريع، تحديد موقعك عبر GPS، كوبونات الخصم، تحويل Mbank، وحفظ الموعد في تقويم هاتفك.',
       quick_fill_label: 'بيانات سيارتك المحفوظة:',
       load_profile: 'تعبئة تلقائية',
       save_profile: 'حفظ بياناتي',
@@ -384,8 +388,6 @@ try {
       mbank_title: 'بنك المارية المحلي (Al Maryah Community Bank — Mbank)',
       copy_iban: 'نسخ الآيبان',
       send_receipt: 'إرسال الإيصال للواتساب',
-      f_before_photo: 'صورة السيارة قبل الغسيل (اختياري)',
-      pick_photo: 'التقاط / اختيار صورة',
       btn_confirm_booking: 'تأكيد الحجز وحفظ الفاتورة وإرسال واتساب',
       copy_msg: 'نسخ الرسالة',
       add_calendar: 'إضافة لتقويم الهاتف (.ics)',
@@ -407,8 +409,8 @@ try {
       why_title: 'جودة صالات العرض أينما كان موقف سيارتك',
       vis_cap_1: 'تنظيف وتعطير داخلي فاخر',
       vis_cap_2: 'آمن 100% على الطلاء',
-      feat_2_t: 'عمل متواصل حتى في المواقف السفلية',
-      feat_2_d: 'تطبيق PWA متكامل يعمل بلا إنترنت في الطوابق السفلية ويزامن البيانات تلقائياً عند عودة الشبكة.',
+      feat_2_t: 'وصول سريع لجميع مناطق دبي',
+      feat_2_d: 'فريق ميداني محترف يصل مباشرة إلى موقف سيارتك في الأبراج والمجمعات السكنية والمكاتب بأعلى معايير الدقة.',
       feat_3_t: 'مرونة الدفع والاشتراكات',
       feat_3_d: 'دفع كاش، تحويل بنكي مباشر لبنك المارية المحلي (Mbank)، أو الخصم من رصيد اشتراكك الشهري.',
       c_phone_l: 'هاتف وواتساب الحجوزات',
@@ -454,7 +456,7 @@ try {
       referral_code: 'كود دعوة الأصدقاء',
       copy_share: 'نسخ / مشاركة',
       acc_orders_history: 'سجل طلباتي',
-      acc_orders_sub: 'عرض التتبع الحي، الصور، والفواتير الضريبية لكل طلب.',
+      acc_orders_sub: 'عرض التتبع الحي والفواتير الضريبية لكل طلب.',
       renew_wallet_wa: 'شحن / تجديد الاشتراك عبر واتساب',
       worker_kicker: 'بوابة الفريق الميداني',
       worker_title: 'مهام اليوم فقط',
@@ -467,7 +469,7 @@ try {
       enable_push: 'تفعيل الإشعارات',
       sound_on: 'الصوت: مفعل',
       sound_off: 'الصوت: صامت',
-      kiosk_mode: 'شاشة العرض الحية',
+      kiosk_mode: 'شاشة العمليات الحية',
       tab_bookings: 'الطلبات',
       tab_offers: 'الأسعار والباقات',
       tab_subs: 'الكوبونات',
@@ -483,10 +485,13 @@ try {
       step_prev: 'السابق',
       forgot_password: 'هل نسيت كلمة المرور؟',
       dd_account_info: 'معلومات الحساب',
+      dd_profile: 'الملف الشخصي',
+      dd_worker_tasks: 'مهامي اليومية',
       dd_change_avatar: 'رفع / تغيير الصورة الشخصية',
       dd_wallet_orders: 'محفظتي وطلباتي',
+      logout_full: 'تسجيل الخروج',
       export_csv: 'تصدير Excel/CSV',
-      footer_desc: 'خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وتقنية حديثة تعمل في المواقف السفلية بلا إنترنت.',
+      footer_desc: 'خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وعناية احترافية تصل أينما كنت.',
       footer_links: 'روابط سريعة',
       footer_contact: 'التواصل الرسمي',
       dubai_uae: 'دبي، الإمارات العربية المتحدة',
@@ -494,7 +499,7 @@ try {
       cam_sub: 'وجّه الكاميرا نحو لوحة السيارة ثم اضغط «التقاط وقراءة».',
       cam_capture: 'التقاط وقراءة اللوحة',
       ios_title: 'تثبيت التطبيق على iPhone / iPad',
-      ios_steps: '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).\n3. سيعمل التطبيق بأيقونة السهم الفضي حتى بدون إنترنت.',
+      ios_steps: '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).\n3. سيظهر التطبيق على شاشتك الرئيسية بأيقونة السهم الفضي للوصول السريع.',
       b2b_open_btn: 'عرض سعر للشركات والأبراج (PDF)',
       b2b_title: 'طلب عرض سعر للشركات وإدارات الأبراج (Quotation)',
       b2b_sub: 'احصل على عرض سعر رسمي قابل للطباعة كـ PDF مع خصم تعاقدي للأساطيل والأبراج في دبي.',
@@ -533,14 +538,14 @@ try {
       cta_track_order: 'Track Order',
       install_app: 'Install App',
       weather_cta: 'Book Now',
-      offline_banner: 'Offline Mode (Basement Parking) — Bookings are saved locally and auto-synced when online.',
-      sync_now: 'Sync Now',
+      offline_banner: '',
+      sync_now: 'Refresh',
       hero_title: 'Luxury Parking Car Wash & Detailing Anywhere in Dubai',
       hero_subtitle: 'Showroom-level care delivered to your tower, office, or home parking slot across Dubai with 5-stage live tracking and a certified tax invoice.',
       trust_1_t: 'Official Dubai License',
       dubai_lic: 'License No:',
       trust_2_t: 'All Dubai Parkings',
-      trust_2_d: 'Works offline in basement parkings',
+      trust_2_d: 'Delivered to your tower, office & home parking across Dubai',
       trust_3_t: 'Certified Tax Invoice',
       trust_3_d: '5-stage live tracking & instant QR invoice',
       apply_recommended: 'Select Recommended',
@@ -569,7 +574,7 @@ try {
       filter_promo: 'Fleets & Promo',
       booking_kicker: 'Smart Instant Booking',
       booking_title: 'Book with GPS & Instant Plate OCR',
-      booking_sub: 'Offline-ready for basements, voice input, coupons, Mbank transfer, and .ics calendar download.',
+      booking_sub: 'Quick voice input, GPS location, promo coupons, Mbank transfer, and .ics calendar download.',
       quick_fill_label: 'Saved Vehicle Profile:',
       load_profile: 'Auto-Fill',
       save_profile: 'Save Info',
@@ -605,8 +610,6 @@ try {
       mbank_title: 'Al Maryah Community Bank (Mbank UAE)',
       copy_iban: 'Copy IBAN',
       send_receipt: 'Send Receipt on WhatsApp',
-      f_before_photo: 'Before Wash Photo (Optional)',
-      pick_photo: 'Take / Choose Photo',
       btn_confirm_booking: 'Confirm Booking, Save Invoice & WhatsApp',
       copy_msg: 'Copy Message',
       add_calendar: 'Add to Calendar (.ics)',
@@ -628,8 +631,8 @@ try {
       why_title: 'Showroom Quality Wherever You Park',
       vis_cap_1: 'Luxury interior care & scent',
       vis_cap_2: '100% paint safe',
-      feat_2_t: 'Basement Offline Ready',
-      feat_2_d: 'Enterprise PWA caches locally and syncs automatically once back online.',
+      feat_2_t: 'Fast Coverage Across Dubai',
+      feat_2_d: 'Trained field specialists come straight to your tower, residential, or office parking slot with showroom precision.',
       feat_3_t: 'Flexible Payments',
       feat_3_d: 'Cash, Al Maryah Community Bank (Mbank) transfer, or monthly wash credits.',
       c_phone_l: 'Phone & WhatsApp',
@@ -675,7 +678,7 @@ try {
       referral_code: 'Referral Code',
       copy_share: 'Copy / Share',
       acc_orders_history: 'Order History',
-      acc_orders_sub: 'View live tracking, photos, and tax invoices.',
+      acc_orders_sub: 'View live tracking and tax invoices for each order.',
       renew_wallet_wa: 'Top-up / Renew on WhatsApp',
       worker_kicker: 'Field Staff Portal',
       worker_title: "Today's Tasks Only",
@@ -688,7 +691,7 @@ try {
       enable_push: 'Enable Push',
       sound_on: 'Sound: On',
       sound_off: 'Sound: Muted',
-      kiosk_mode: 'Live Kiosk',
+      kiosk_mode: 'Live Operations',
       tab_bookings: 'Orders',
       tab_offers: 'Prices & Packages',
       tab_subs: 'Coupons',
@@ -704,10 +707,13 @@ try {
       step_prev: 'Previous',
       forgot_password: 'Forgot password?',
       dd_account_info: 'Account Info',
+      dd_profile: 'Profile',
+      dd_worker_tasks: "Today's Tasks",
       dd_change_avatar: 'Upload / Change Photo',
       dd_wallet_orders: 'My Wallet & Orders',
+      logout_full: 'Sign Out',
       export_csv: 'Export Excel/CSV',
-      footer_desc: 'Luxury Dubai parking car wash with offline basement PWA support.',
+      footer_desc: 'Luxury parking car wash & detailing service delivered wherever you park in Dubai.',
       footer_links: 'Quick Links',
       footer_contact: 'Official Contact',
       dubai_uae: 'Dubai, United Arab Emirates',
@@ -715,7 +721,7 @@ try {
       cam_sub: 'Point the camera at the license plate and tap Capture.',
       cam_capture: 'Capture & Read Plate',
       ios_title: 'Install on iPhone / iPad',
-      ios_steps: '1. Tap Share in Safari.\n2. Choose Add to Home Screen.\n3. Runs offline in basement parkings.',
+      ios_steps: '1. Tap Share in Safari.\n2. Choose Add to Home Screen.\n3. Launch instantly from your home screen with the Al Sahm Al Fedi icon.',
       b2b_open_btn: 'Corporate / Tower Quote (PDF)',
       b2b_title: 'Corporate & Tower Quotation Request',
       b2b_sub: 'Generate a printable PDF quotation with fleet contract discounts across Dubai.',
@@ -749,7 +755,6 @@ try {
   let pendingDeleteBookingId = null;
   let pendingDeleteExpenseId = null;
   let appliedCoupon = null;
-  let beforePhotoDataUrl = '';
   let lastSavedBooking = null;
   let lastB2bQuote = null;
   let deferredInstallPrompt = null;
@@ -758,6 +763,11 @@ try {
   let liveEditMode = false;
   let currentBookingStep = 1;
   let savedAvatarCache = {};
+  let workerHeartbeatTimer = null;
+  let workerDocIdCache = null;
+  let driversRefreshTimer = null;
+  let cachedProfile = { displayName: '', phone: '' };
+  const GUEST_MODE_KEY = 'al_sahm_guest_mode_v1';
 
   // Auth & Firestore Data
   let currentUser = null;
@@ -770,10 +780,14 @@ try {
   let workers = [];
   let expenses = [];
   let wallets = [];
+  let customerNotesMap = {};
   let bookingsUnsub = null;
   let workersUnsub = null;
   let expensesUnsub = null;
   let walletsUnsub = null;
+  let customerNotesUnsub = null;
+  let activeOrderUnsub = null;
+  let activeOrderWatchedId = '';
 
   const PERM_LABELS = {
     bookings: 'إدارة الطلبات',
@@ -873,9 +887,99 @@ try {
     let d = String(phone || '').replace(/[^\d]/g, '');
     if (!d) return '';
     if (d.startsWith('00')) d = d.slice(2);
-    else if (d.startsWith('05') && d.length === 10) d = `971${d.slice(1)}`;
-    else if (d.startsWith('5') && d.length === 9) d = `971${d}`;
+    if (d.startsWith('05') && d.length === 10) return `971${d.slice(1)}`;
+    if (d.startsWith('5') && d.length === 9) return `971${d}`;
+    if (d.startsWith('0') && d.length >= 9 && !d.startsWith('971')) return `971${d.slice(1)}`;
     return d;
+  }
+
+  function phoneNoteKey(phone) {
+    return normalizeCustomerWa(phone) || String(phone || '').replace(/[^\d]/g, '');
+  }
+
+  function generateReadableOrderId() {
+    const seqBase = Math.max(1000, Number(localStorage.getItem(ORDER_COUNTER_KEY) || 1040));
+    const randStep = Math.floor(1 + Math.random() * 7);
+    const num = (seqBase + randStep) % 9000 + 1000;
+    try { localStorage.setItem(ORDER_COUNTER_KEY, String(num)); } catch {}
+    return `SF-${num}`;
+  }
+
+  function buildTrackPublicUrl(orderId) {
+    return `${PUBLIC_SITE_URL}/?track=${encodeURIComponent(String(orderId || '').trim())}`;
+  }
+
+  function buildAcceptWaMessage(orderId) {
+    return [
+      'عزيزنا العميل / عزيزتنا العميلة،',
+      `تم قبول وتأكيد الطلب رقم ${orderId} في السهم الفضي لغسيل السيارات في المواقف.`,
+      'يمكنكم متابعة مراحل غسيل المركبة لحظة بلحظة عبر رابط التتبع المباشر التالي:',
+      buildTrackPublicUrl(orderId)
+    ].join('\n');
+  }
+
+  function buildCompleteWaMessage(orderId) {
+    return [
+      'عزيزنا العميل / عزيزتنا العميلة،',
+      'السهم الفضي لغسيل السيارات في المواقف',
+      `نشكركم على ثقتكم بنا؛ نود إبلاغكم بأنه تم الانتهاء من غسيل وتلميع المركبة للطلب رقم ${orderId} بنجاح.`,
+      '',
+      'يسعدنا تقييمكم لمستوى الخدمة بالنجوم، أو مشاركة أي اقتراح، أو رفع شكوى للإدارة مباشرة عبر الرابط التالي:',
+      buildTrackPublicUrl(orderId),
+      '',
+      'نتطلع لخدمتكم مجدداً في دبي.'
+    ].join('\n');
+  }
+
+  function openWhatsAppUrl(url, labelText) {
+    if (!url) return;
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 300);
+    } catch {}
+    // Also surface a clickable toast action so user can always tap even if browser blocks auto-tabs
+    const c = document.getElementById('toastContainer');
+    if (c) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.style.display = 'flex';
+      el.style.alignItems = 'center';
+      el.style.gap = '10px';
+      el.style.flexWrap = 'wrap';
+      const span = document.createElement('span');
+      span.textContent = labelText || (isAr() ? 'تم فتح محادثة واتساب العميل:' : 'WhatsApp ready:');
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'btn btn-wa btn-sm';
+      link.textContent = isAr() ? 'فتح واتساب' : 'Open WhatsApp';
+      el.appendChild(span);
+      el.appendChild(link);
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 8000);
+    }
+  }
+
+  function getWorkerLiveStatus(w) {
+    if (!w) return 'offline';
+    const wEmail = (w.email || '').toLowerCase();
+    const lastMs = parsePresenceMs(w.lastSeen);
+    const isRecent = lastMs > 0 && (Date.now() - lastMs) < DRIVER_ONLINE_WINDOW_MS;
+    const isOnlineFlag = w.isOnline !== false;
+    if (isOnlineFlag && isRecent) {
+      const busy = bookings.some(
+        (b) => (b.assignedWorkerEmail || '').toLowerCase() === wEmail && ['في الطريق', 'وصلت للموقع', 'قيد التنفيذ'].includes(b.status)
+      );
+      return busy ? 'busy' : 'online';
+    }
+    return 'offline';
   }
 
   function safeUrl(url) {
@@ -954,6 +1058,165 @@ try {
         osc.stop(ctx.currentTime + i * 0.14 + 0.42);
       });
     } catch {}
+  }
+
+  function playSoftStatusChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [523.25, 659.25].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.06, ctx.currentTime + i * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.16);
+        osc.stop(ctx.currentTime + i * 0.16 + 0.36);
+      });
+    } catch {}
+  }
+
+  // ---------- Persistent Active Customer Order Bar, 1-Click Rebook & Guaranteed Alerts ----------
+  function getSavedActiveOrder() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_ORDER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function saveActiveOrder(order, markUnread = false) {
+    if (!order || (!order.id && !order.orderId)) return;
+    const prev = getSavedActiveOrder();
+    const oid = order.orderId || order.id;
+    const record = {
+      id: order.id || oid,
+      orderId: oid,
+      status: order.status || 'جديد',
+      customerName: order.customerName || prev?.customerName || '',
+      customerEmail: order.customerEmail || prev?.customerEmail || '',
+      phone: order.phone || prev?.phone || '',
+      vehicleType: order.vehicleType || prev?.vehicleType || 'صالون',
+      vehicleColor: order.vehicleColor || prev?.vehicleColor || '',
+      plateNumber: order.plateNumber || prev?.plateNumber || '',
+      packageId: order.packageId || prev?.packageId || '',
+      packageName: order.packageName || prev?.packageName || '',
+      location: order.location || prev?.location || '',
+      tower: order.tower || prev?.tower || '',
+      slot: order.slot || prev?.slot || '',
+      notes: order.notes || prev?.notes || '',
+      totalAmount: order.totalAmount ?? prev?.totalAmount ?? 0,
+      unreadUpdate: Boolean(markUnread || (prev && prev.id === (order.id || oid) && prev.unreadUpdate)),
+      dismissed: prev && prev.id === (order.id || oid) ? Boolean(prev.dismissed && !markUnread) : false,
+      updatedAt: new Date().toISOString()
+    };
+    try { localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify(record)); } catch {}
+    renderCustomerOrderBar();
+  }
+
+  function clearActiveOrderUnread() {
+    const rec = getSavedActiveOrder();
+    if (!rec) return;
+    rec.unreadUpdate = false;
+    try { localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify(rec)); } catch {}
+    document.getElementById('cobUnreadDot')?.classList.add('hidden');
+  }
+
+  function showLiveOrderAlert(orderId, statusLabel) {
+    const banner = document.getElementById('liveOrderAlertBanner');
+    const titleEl = document.getElementById('liveOrderAlertTitle');
+    const bodyEl = document.getElementById('liveOrderAlertBody');
+    if (titleEl) titleEl.textContent = isAr() ? `تحديث الطلب ${orderId}` : `Order ${orderId} Update`;
+    if (bodyEl) bodyEl.textContent = isAr() ? `المرحلة الحالية: ${statusLabel}` : `Current status: ${statusLabel}`;
+    banner?.classList.remove('hidden');
+    playSoftStatusChime();
+    try { navigator.vibrate?.([180, 90, 180]); } catch {}
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SHOW_NOTIFICATION',
+        title: `السهم الفضي — ${orderId}`,
+        body: `تم تحديث حالة طلبك إلى: ${statusLabel}`,
+        url: `./?track=${encodeURIComponent(orderId)}`
+      });
+    }
+  }
+
+  function renderCustomerOrderBar() {
+    const bar = document.getElementById('customerOrderBar');
+    if (!bar) return;
+    const rec = getSavedActiveOrder();
+    if (!rec || rec.dismissed) {
+      bar.classList.add('hidden');
+      return;
+    }
+    const label = isAr()
+      ? (TRACK_STAGE_LABELS_AR[rec.status] || rec.status || 'تم استلام الطلب')
+      : (STAGE_LABELS_EN[rec.status] || rec.status || 'Order Received');
+    const codeEl = document.getElementById('cobOrderCode');
+    const stEl = document.getElementById('cobStageLabel');
+    const dotEl = document.getElementById('cobUnreadDot');
+    if (codeEl) codeEl.textContent = rec.orderId || rec.id;
+    if (stEl) stEl.textContent = label;
+    dotEl?.classList.toggle('hidden', !rec.unreadUpdate);
+    bar.classList.remove('hidden');
+
+    if (rec.unreadUpdate) {
+      showLiveOrderAlert(rec.orderId || rec.id, label);
+    }
+  }
+
+  function rebookLastOrder() {
+    const rec = getSavedActiveOrder();
+    if (!rec) return;
+    const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setV('bookName', rec.customerName);
+    setV('bookPhone', rec.phone);
+    setV('bookEmail', rec.customerEmail);
+    setV('bookPlate', rec.plateNumber);
+    setV('bookColor', rec.vehicleColor);
+    setV('bookLocation', rec.location);
+    setV('bookTower', rec.tower);
+    setV('bookSlot', rec.slot);
+    setV('bookNotes', rec.notes);
+    if (rec.vehicleType) setVehicleType(rec.vehicleType);
+    if (rec.packageId) {
+      const pkgSel = document.getElementById('bookPackage');
+      if (pkgSel) pkgSel.value = rec.packageId;
+    }
+    switchView('main', 'booking');
+    setBookingStep(2);
+    updateBookingSummary();
+    showToast(isAr() ? 'تمت تعبئة بيانات غسلتك السابقة بضغطة واحدة — راجع وأكّد!' : 'Previous order details pre-filled!');
+  }
+
+  function watchActiveCustomerOrder(orderId) {
+    if (!db || !orderId || orderId.startsWith('OFFLINE') || orderId.startsWith('LOCAL')) return;
+    if (activeOrderWatchedId === orderId && activeOrderUnsub) return;
+    if (typeof activeOrderUnsub === 'function') activeOrderUnsub();
+    activeOrderWatchedId = orderId;
+    activeOrderUnsub = onSnapshot(doc(db, 'bookings', orderId), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data();
+      const full = { ...d, id: snap.id, orderId: d.orderId || snap.id };
+      const prev = getSavedActiveOrder();
+      const changed = prev && prev.id === full.id && prev.status !== full.status;
+      saveActiveOrder(full, changed);
+      saveLocalOrder(full);
+      if (changed) {
+        const label = isAr()
+          ? (TRACK_STAGE_LABELS_AR[full.status] || full.status)
+          : (STAGE_LABELS_EN[full.status] || full.status);
+        showLiveOrderAlert(full.orderId, label);
+      }
+      const curTrackVal = (document.getElementById('trackIdInput')?.value || '').trim().toUpperCase();
+      if (curTrackVal && (curTrackVal === full.id.toUpperCase() || curTrackVal === (full.orderId || '').toUpperCase())) {
+        lookupOrderForTracking(full.id, full);
+      }
+    }, () => {});
   }
 
   // ---------- Pure JS QR SVG Generator (Offline fallback + CDN qrcode-generator) ----------
@@ -1229,11 +1492,8 @@ try {
     drawerInstallBtn?.addEventListener('click', triggerInstall);
 
     window.addEventListener('online', () => {
-      updateOfflineBanner();
       syncOfflineDrafts();
     });
-    window.addEventListener('offline', updateOfflineBanner);
-    updateOfflineBanner();
   }
 
   function getLocalOrders() {
@@ -1250,8 +1510,8 @@ try {
     try {
       localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(trimmed));
     } catch {
-      // If quota exceeded due to compressed photo dataUrl, save lightweight copy without photos
-      const lite = trimmed.map(({ beforePhoto, afterPhoto, ...rest }) => rest);
+      // If storage quota exceeded, save a minimal subset
+      const lite = trimmed.slice(0, 20);
       try { localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(lite)); } catch {}
     }
     const existingIdx = bookings.findIndex((b) => b.id === key || b.orderId === key);
@@ -1274,45 +1534,7 @@ try {
   }
 
   function updateOfflineBanner() {
-    const bar = document.getElementById('offlineBar');
-    const txt = document.getElementById('offlineBarText');
-    const syncBtn = document.getElementById('syncDraftsNowBtn');
-    const pill = document.getElementById('liveSyncBadge');
-    const pillLbl = document.getElementById('liveSyncLabel');
-    const drafts = getOfflineDrafts();
-
-    if (pill && pillLbl) {
-      if (!navigator.onLine) {
-        pill.classList.add('offline');
-        pillLbl.textContent = isAr()
-          ? (drafts.length ? `أوفلاين (${drafts.length})` : 'أوفلاين')
-          : (drafts.length ? `Offline (${drafts.length})` : 'Offline');
-      } else if (drafts.length > 0) {
-        pill.classList.add('offline');
-        pillLbl.textContent = isAr() ? `مزامنة (${drafts.length})` : `Sync (${drafts.length})`;
-      } else {
-        pill.classList.remove('offline');
-        pillLbl.textContent = isAr() ? 'متصل سحابياً' : 'Synced';
-      }
-    }
-
-    if (!bar || !txt) return;
-
-    if (!navigator.onLine) {
-      bar.classList.remove('hidden');
-      txt.textContent = isAr()
-        ? `وضع عدم الاتصال (المواقف السفلية) — مسودات بانتظار المزامنة: ${drafts.length}`
-        : `Offline Mode (Basement) — Pending drafts: ${drafts.length}`;
-      syncBtn?.classList.add('hidden');
-    } else if (drafts.length > 0) {
-      bar.classList.remove('hidden');
-      txt.textContent = isAr()
-        ? `تمت استعادة الاتصال! لديك ${drafts.length} حجوزات محفوظة جاهزة للمزامنة.`
-        : `Back online! ${drafts.length} offline booking(s) ready to sync.`;
-      syncBtn?.classList.remove('hidden');
-    } else {
-      bar.classList.add('hidden');
-    }
+    // Removed network/offline banner and live badge by design.
   }
 
   function renderDubaiZones() {
@@ -1381,9 +1603,8 @@ try {
       }
     }
     try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(remaining)); } catch {}
-    updateOfflineBanner();
     if (syncedCount > 0) {
-      showToast(isAr() ? `تمت مزامنة ${syncedCount} حجز(ات) بنجاح!` : `Synced ${syncedCount} offline booking(s)!`);
+      showToast(isAr() ? `تم إرسال ${syncedCount} حجز(ات) محفوظة بنجاح!` : `Sent ${syncedCount} saved booking(s)!`);
     }
   }
 
@@ -1704,7 +1925,9 @@ try {
       `الموقع: ${loc}${tower ? ` — ${tower}` : ''}${slot ? ` | موقف ${slot}` : ''}`,
       gps ? `GPS: https://maps.google.com/?q=${gps}` : '',
       notes ? `ملاحظات: ${notes}` : '',
-      refId ? `التتبع الحي: ${location.origin}${location.pathname}?track=${refId}` : '',
+      refId ? '————————————' : '',
+      refId ? 'رابط التتبع المباشر:' : '',
+      refId ? buildTrackPublicUrl(refId) : '',
       '————————————',
       `AL SAHM AL FEDI PARKING CAR WASHING | License No: ${OFFICIAL_LICENSE}`
     ].filter(Boolean);
@@ -1849,7 +2072,7 @@ try {
 
     const Tess = await loadTesseract();
     if (!Tess) {
-      if (status) status.textContent = isAr() ? 'قارئ OCR غير متاح بلا إنترنت — أدخل الرقم يدوياً.' : 'OCR unavailable offline — please enter manually.';
+      if (status) status.textContent = isAr() ? 'قارئ OCR غير متاح حالياً — أدخل الرقم يدوياً.' : 'OCR unavailable right now — please enter manually.';
       if (btn) btn.disabled = false;
       return;
     }
@@ -2050,8 +2273,6 @@ try {
       gpsCoords,
       googleMapsUrl: gpsCoords ? `https://maps.google.com/?q=${gpsCoords}` : `https://maps.google.com/?q=${encodeURIComponent(loc + ' Dubai')}`,
       notes: document.getElementById('bookNotes')?.value.trim() || '',
-      beforePhoto: beforePhotoDataUrl || '',
-      afterPhoto: '',
       assignedWorkerEmail: '',
       assignedWorkerName: '',
       rating: 0,
@@ -2068,10 +2289,12 @@ try {
     const finalizeBookingUi = (finalOrder) => {
       lastSavedBooking = finalOrder;
       saveLocalOrder(finalOrder);
+      saveActiveOrder(finalOrder, false);
+      watchActiveCustomerOrder(finalOrder.id);
       saveCustomerProfile();
 
-      const savedId = finalOrder.id;
-      const trackUrl = `${location.origin}${location.pathname}?track=${encodeURIComponent(savedId)}`;
+      const savedId = finalOrder.orderId || finalOrder.id;
+      const trackUrl = buildTrackPublicUrl(savedId);
       const waMsg = composeBookingMessage(savedId);
       const waUrl = buildWaUrl(waMsg);
 
@@ -2085,7 +2308,7 @@ try {
             <a class="btn btn-wa btn-sm" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب الآن' : 'Open WhatsApp'}</a>
             <button type="button" class="btn btn-gold btn-sm" id="fbInvoiceBtn">${isAr() ? 'الفاتورة الضريبية' : 'Tax Invoice'}</button>
             <button type="button" class="btn btn-silver-outline btn-sm" id="fbIcsBtn">${isAr() ? 'إضافة للتقويم' : 'Add .ics'}</button>
-            <a class="btn btn-ghost btn-sm" href="${escapeHtml(trackUrl)}">${isAr() ? 'رابط التتبع الحي' : 'Live Tracking'}</a>
+            <a class="btn btn-ghost btn-sm" href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'رابط التتبع الحي' : 'Live Tracking'}</a>
           </div>`;
         fb.classList.add('visible');
         document.getElementById('fbCopyOrderIdBtn')?.addEventListener('click', () => {
@@ -2103,14 +2326,13 @@ try {
       document.getElementById('track')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
-    let savedId = '';
+    let savedId = generateReadableOrderId();
     try {
       if (!navigator.onLine || !db) {
-        savedId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
         const localOrder = { ...payload, id: savedId, orderId: savedId };
         saveOfflineDraft(localOrder);
         finalizeBookingUi(localOrder);
-        showToast(isAr() ? 'تم استلام طلبك وحفظه محلياً للمزامنة التلقائية!' : 'Order saved offline for auto-sync!');
+        showToast(isAr() ? `تم استلام طلبك رقم ${savedId} وحفظه بنجاح!` : `Order ${savedId} saved!`);
       } else {
         // Deduct from wallet if selected
         if (payMethod === 'رصيد الباقة' && currentUser?.email) {
@@ -2125,21 +2347,28 @@ try {
           await updateDoc(wRef, { credits: credits - pricing.carCount, updatedAt: serverTimestamp() });
         }
 
-        const newDocRef = doc(collection(db, 'bookings'));
-        savedId = newDocRef.id;
+        // Ensure unique readable SF-XXXX ID in Firestore
+        let newDocRef = doc(db, 'bookings', savedId);
+        try {
+          const existsSnap = await getDoc(newDocRef);
+          if (existsSnap.exists()) {
+            savedId = `SF-${Math.floor(1000 + Math.random() * 8999)}`;
+            newDocRef = doc(db, 'bookings', savedId);
+          }
+        } catch {}
         const finalOrder = { ...payload, id: savedId, orderId: savedId };
         await setDoc(newDocRef, { ...finalOrder, createdAt: serverTimestamp() });
         finalizeBookingUi(finalOrder);
         sendEmailJsNotification(finalOrder);
-        showToast(isAr() ? 'تم استلام الطلب وحفظه بنجاح!' : 'Order received and saved!');
+        showToast(isAr() ? `تم استلام الطلب رقم ${savedId} وحفظه بنجاح!` : `Order ${savedId} received and saved!`);
       }
     } catch (err) {
-      console.warn('Save booking fallback to offline:', err);
+      console.warn('Save booking local fallback:', err);
       savedId = savedId || `LOCAL-${Date.now().toString(36).toUpperCase()}`;
       const fallbackOrder = { ...payload, id: savedId, orderId: savedId, pendingSync: true };
       saveOfflineDraft(fallbackOrder);
       finalizeBookingUi(fallbackOrder);
-      showToast(isAr() ? 'تم حفظ الطلب محلياً وفتح التتبع المباشر.' : 'Order saved locally and tracking opened.');
+      showToast(isAr() ? 'تم حفظ الطلب وفتح التتبع المباشر.' : 'Order saved and tracking opened.');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
@@ -2281,8 +2510,6 @@ try {
     const curStageLabel = isAr()
       ? (TRACK_STAGE_LABELS_AR[found.status || 'جديد'] || found.status || 'تم استلام الطلب')
       : (STAGE_LABELS_EN[found.status || 'جديد'] || found.status || 'Order Received');
-    const beforeSrc = safeUrl(found.beforePhoto);
-    const afterSrc = safeUrl(found.afterPhoto);
     const curRating = Number(found.rating || 0);
     const waFollowUrl = buildWaUrl(
       isAr()
@@ -2319,12 +2546,6 @@ try {
           ${found.assignedWorkerName ? `<span>${isAr() ? 'الفني:' : 'Worker:'} ${escapeHtml(found.assignedWorkerName)}</span>` : ''}
         </div>
 
-        ${(beforeSrc || afterSrc) ? `
-          <div class="track-photos-grid">
-            ${beforeSrc ? `<div class="track-photo-box"><div class="stat-label">${isAr() ? 'قبل الغسيل' : 'Before'}</div><img src="${beforeSrc}" alt="Before" /></div>` : ''}
-            ${afterSrc ? `<div class="track-photo-box"><div class="stat-label">${isAr() ? 'بعد الغسيل' : 'After'}</div><img src="${afterSrc}" alt="After" /></div>` : ''}
-          </div>` : ''}
-
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
           <button type="button" class="btn btn-gold btn-sm" id="trackOpenInvoiceBtn">${isAr() ? 'عرض وطباعة الفاتورة الضريبية' : 'View Tax Invoice'}</button>
           <a class="btn btn-wa btn-sm" href="${escapeHtml(waFollowUrl)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'إرسال واتساب' : 'WhatsApp'}</a>
@@ -2333,13 +2554,21 @@ try {
 
         ${found.status === 'مكتمل' ? `
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle);">
-            <div style="font-size:0.86rem;font-weight:800;">${isAr() ? 'قيّم تجربتك مع السهم الفضي:' : 'Rate your wash experience:'}</div>
+            <div style="font-size:0.9rem;font-weight:800;">${isAr() ? 'قيّم تجربتك أو شاركنا اقتراحاً / شكوى للإدارة:' : 'Rate your wash or send a suggestion / complaint:'}</div>
+            <div class="feedback-type-grid" id="trackFeedbackTypeGrid">
+              <button type="button" class="fb-type-btn ${(found.feedbackType || 'review') === 'review' ? 'active' : ''}" data-fb-type="review">${isAr() ? '⭐ تقييم وملاحظة' : '⭐ Review'}</button>
+              <button type="button" class="fb-type-btn ${found.feedbackType === 'suggestion' ? 'active' : ''}" data-fb-type="suggestion">${isAr() ? '💡 اقتراح' : '💡 Suggestion'}</button>
+              <button type="button" class="fb-type-btn is-complaint ${found.feedbackType === 'complaint' ? 'active' : ''}" data-fb-type="complaint">${isAr() ? '⚠ تقديم شكوى للإدارة' : '⚠ Complaint'}</button>
+            </div>
             <div class="star-rating" id="trackStarWrap">
               ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn ${n <= curRating ? 'active' : ''}" data-star="${n}">★</button>`).join('')}
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input class="input" type="text" id="trackReviewInput" value="${escapeHtml(found.reviewText || '')}" placeholder="${isAr() ? 'ملاحظاتك (اختياري)...' : 'Optional comment...'}" style="flex:1;min-width:180px;" />
-              <button type="button" class="btn btn-silver-outline btn-sm" id="submitRatingBtn">${isAr() ? 'إرسال التقييم' : 'Submit Rating'}</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <textarea class="input" id="trackReviewInput" rows="2" placeholder="${isAr() ? 'اكتب تقييمك أو اقتراحك أو تفاصيل الشكوى هنا...' : 'Write your review, suggestion, or complaint...'}" style="flex:1;min-width:200px;">${escapeHtml(found.reviewText || '')}</textarea>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" class="btn btn-gold btn-sm" id="submitRatingBtn">${isAr() ? 'إرسال وحفظ' : 'Submit Feedback'}</button>
+              ${found.feedbackType === 'complaint' || (curRating > 0 && curRating < 4) ? `<span class="complaint-alert-badge">${isAr() ? 'تم إبلاغ الإدارة العليا للمتابعة الفورية' : 'Management alerted for follow-up'}</span>` : ''}
             </div>
           </div>` : ''}
       </div>`;
@@ -2351,6 +2580,13 @@ try {
     document.getElementById('trackOpenInvoiceBtn')?.addEventListener('click', () => openInvoiceModal(found));
 
     let chosenStar = curRating || 5;
+    let chosenType = found.feedbackType || 'review';
+    wrap.querySelectorAll('[data-fb-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chosenType = btn.getAttribute('data-fb-type') || 'review';
+        wrap.querySelectorAll('[data-fb-type]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
     wrap.querySelectorAll('[data-star]').forEach((btn) => {
       btn.addEventListener('click', () => {
         chosenStar = Number(btn.getAttribute('data-star'));
@@ -2359,28 +2595,45 @@ try {
     });
     document.getElementById('submitRatingBtn')?.addEventListener('click', async () => {
       const reviewText = document.getElementById('trackReviewInput')?.value.trim() || '';
-      if (db && found.id && !found.id.startsWith('OFFLINE')) {
+      if (db && found.id && !found.id.startsWith('OFFLINE') && !found.id.startsWith('LOCAL')) {
         try {
-          await updateDoc(doc(db, 'bookings', found.id), { rating: chosenStar, reviewText });
-          showToast(isAr() ? 'شكراً لتقييمك!' : 'Thank you for rating!');
+          const payloadUpdate = {
+            rating: chosenStar,
+            reviewText,
+            feedbackType: chosenType,
+            feedbackAt: new Date().toISOString()
+          };
+          await updateDoc(doc(db, 'bookings', found.id), payloadUpdate);
+          const merged = { ...found, ...payloadUpdate };
+          saveLocalOrder(merged);
+          lookupOrderForTracking(found.id, merged);
+          showToast(
+            chosenType === 'complaint' || chosenStar < 4
+              ? (isAr() ? 'تم إرسال ملاحظتك وتنبيه الإدارة العليا للتواصل معك فوراً!' : 'Sent & management alerted!')
+              : (isAr() ? 'شكراً لتقييمك ومشاركتك معنا!' : 'Thank you for your feedback!')
+          );
         } catch {
-          showToast(isAr() ? 'تعذر حفظ التقييم حالياً' : 'Could not save rating');
+          showToast(isAr() ? 'تعذر حفظ التقييم حالياً' : 'Could not save feedback');
         }
       }
     });
+    if (found.id) watchActiveCustomerOrder(found.id);
   }
 
   // ---------- Customer Account View ----------
   async function renderCustomerAccount() {
     const prompt = document.getElementById('accountLoginPrompt');
     const content = document.getElementById('accountContent');
+    const accLogout = document.getElementById('accountLogoutBtn');
     if (!currentUser) {
       prompt?.classList.remove('hidden');
       content?.classList.add('hidden');
+      accLogout?.classList.add('hidden');
       return;
     }
     prompt?.classList.add('hidden');
     content?.classList.remove('hidden');
+    accLogout?.classList.remove('hidden');
 
     const myEmail = (currentUser.email || '').toLowerCase();
     const myRefCode = `REF-${myEmail.split('@')[0].replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase() || 'VIP'}`;
@@ -2497,6 +2750,9 @@ try {
     }
     denied?.classList.add('hidden');
     body?.classList.remove('hidden');
+    if (userRole === 'worker' && currentView === 'worker') {
+      startWorkerHeartbeat();
+    }
 
     const myEmail = (currentUser.email || '').toLowerCase();
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -2524,15 +2780,21 @@ try {
 
     list.innerHTML = mine
       .map(
-        (b) => `
+        (b) => {
+          const noteKey = phoneNoteKey(b.phone);
+          const secretNote = (noteKey && customerNotesMap[noteKey]) || '';
+          const oid = b.orderId || b.id;
+          return `
         <article class="booking-admin-card">
           <div class="booking-admin-head">
             <div>
-              <div class="booking-admin-name">${escapeHtml(b.plateNumber || '—')} · ${escapeHtml(b.vehicleType || '')} ${escapeHtml(b.vehicleColor || '')}</div>
+              <div class="booking-admin-name">${escapeHtml(oid)} · ${escapeHtml(b.plateNumber || '—')} · ${escapeHtml(b.vehicleType || '')} ${escapeHtml(b.vehicleColor || '')}</div>
               <div class="booking-admin-sub">${escapeHtml(b.location || '')} ${escapeHtml(b.tower || '')} ${escapeHtml(b.slot ? `| ${b.slot}` : '')}</div>
             </div>
             <span class="status-pill status-active">${escapeHtml(isAr() ? (TRACK_STAGE_LABELS_AR[b.status || 'جديد'] || b.status || 'جديد') : (STAGE_LABELS_EN[b.status || 'جديد'] || b.status || 'New'))}</span>
           </div>
+
+          ${secretNote ? `<div class="worker-secret-note">🔒 ملاحظة داخلية: ${escapeHtml(secretNote)}</div>` : ''}
 
           <div class="worker-stage-btns-4">
             ${WORKER_STAGES.map((st) => `<button type="button" class="worker-color-btn ${st.cls} ${b.status === st.value ? 'active' : ''}" data-wrk-stage="${escapeHtml(st.value)}" data-wrk-id="${escapeHtml(b.id)}">${escapeHtml(isAr() ? st.labelAr : st.labelEn)}</button>`).join('')}
@@ -2541,48 +2803,54 @@ try {
           <div class="booking-admin-actions">
             <div class="booking-action-btns">
               <a class="btn btn-gold btn-sm" href="${escapeHtml(safeUrl(b.googleMapsUrl) || `https://maps.google.com/?q=${encodeURIComponent(b.location || 'Dubai')}`)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'خرائط جوجل' : 'Google Maps'}</a>
-              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-                <span>${isAr() ? 'رفع صورة قبل' : 'Before Photo'}</span>
-                <input type="file" accept="image/*" capture="environment" class="file-input-hidden" data-wrk-photo="beforePhoto" data-wrk-id="${escapeHtml(b.id)}" />
-              </label>
-              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-                <span>${isAr() ? 'رفع صورة بعد' : 'After Photo'}</span>
-                <input type="file" accept="image/*" capture="environment" class="file-input-hidden" data-wrk-photo="afterPhoto" data-wrk-id="${escapeHtml(b.id)}" />
-              </label>
               ${normalizeCustomerWa(b.phone) ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${normalizeCustomerWa(b.phone)}" target="_blank" rel="noopener noreferrer">واتساب</a>` : ''}
             </div>
           </div>
-        </article>`
+        </article>`;
+        }
       )
       .join('');
 
     list.querySelectorAll('[data-wrk-stage]').forEach((btn) =>
-      btn.addEventListener('click', () => updateBookingField(btn.getAttribute('data-wrk-id'), { status: btn.getAttribute('data-wrk-stage') }))
-    );
-    list.querySelectorAll('[data-wrk-photo]').forEach((inp) =>
-      inp.addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const field = inp.getAttribute('data-wrk-photo');
-        const id = inp.getAttribute('data-wrk-id');
-        try {
-          const dataUrl = await compressImageFile(file, 640, 0.62);
-          await updateBookingField(id, { [field]: dataUrl });
-          showToast(isAr() ? 'تم حفظ الصورة بنجاح!' : 'Photo uploaded!');
-        } catch {
-          showToast(isAr() ? 'تعذر ضغط الصورة.' : 'Photo error.');
-        }
-      })
+      btn.addEventListener('click', () => handleBookingStatusTransition(btn.getAttribute('data-wrk-id'), btn.getAttribute('data-wrk-stage')))
     );
   }
 
+  async function handleBookingStatusTransition(id, nextStatus) {
+    const b = bookings.find((x) => x.id === id);
+    if (!b || !nextStatus) return;
+    const oid = b.orderId || b.id;
+    const updatePayload = { status: nextStatus };
+
+    if (nextStatus === 'مكتمل') {
+      const hasAssignedWorker = Boolean(b.assignedWorkerEmail);
+      updatePayload.completedAt = new Date().toISOString();
+      updatePayload.completedByEmail = hasAssignedWorker ? b.assignedWorkerEmail : SUPER_ADMIN_EMAIL;
+      updatePayload.completedByName = hasAssignedWorker ? (b.assignedWorkerName || b.assignedWorkerEmail) : 'التنفيذ المباشر للمشرف';
+    }
+
+    const ok = await updateBookingField(id, updatePayload);
+    if (!ok) return;
+
+    const custWa = normalizeCustomerWa(b.phone);
+    if (nextStatus === 'مؤكد' && custWa) {
+      const url = `https://wa.me/${custWa}?text=${encodeURIComponent(buildAcceptWaMessage(oid))}`;
+      openWhatsAppUrl(url, isAr() ? `تم تأكيد الطلب ${oid} — واتساب العميل:` : `Order ${oid} confirmed — WhatsApp:`);
+    } else if (nextStatus === 'مكتمل' && custWa) {
+      const url = `https://wa.me/${custWa}?text=${encodeURIComponent(buildCompleteWaMessage(oid))}`;
+      openWhatsAppUrl(url, isAr() ? `تم إنهاء الطلب ${oid} — إرسال رابط التقييم للعميل:` : `Order ${oid} completed — Send rating link:`);
+    }
+  }
+
   async function updateBookingField(id, data) {
-    if (!db || !id) return;
+    if (!db || !id) return false;
     try {
       await updateDoc(doc(db, 'bookings', id), { ...data, updatedAt: serverTimestamp(), updatedBy: currentUser?.email || '' });
       showToast(isAr() ? 'تم التحديث بنجاح' : 'Updated');
+      return true;
     } catch {
       showToast(isAr() ? 'تعذر التحديث — تحقق من الصلاحيات.' : 'Update failed.');
+      return false;
     }
   }
 
@@ -2670,41 +2938,93 @@ try {
       return;
     }
 
+    const ADMIN_STAGES_5 = [
+      { value: 'مؤكد', label: '1. قبول وتأكيد', cls: 'st-confirm' },
+      { value: 'في الطريق', label: '2. في الطريق', cls: 'st-onway' },
+      { value: 'وصلت للموقع', label: '3. وصلت للموقع', cls: 'st-arrived' },
+      { value: 'قيد التنفيذ', label: '4. جاري الغسيل', cls: 'st-washing' },
+      { value: 'مكتمل', label: '5. تم الانتهاء', cls: 'st-done' }
+    ];
+
     list.innerHTML = filtered
       .map((b) => {
+        const oid = b.orderId || b.id;
         const isConfirm = pendingDeleteBookingId === b.id;
         const isLockedPaid = Boolean(b.isPaid || b.mbankVerified || b.paymentMethod === 'رصيد الباقة');
         const assignedWk = workers.find((w) => (w.email || '').toLowerCase() === (b.assignedWorkerEmail || '').toLowerCase());
+        const custWa = normalizeCustomerWa(b.phone);
+        const noteKey = phoneNoteKey(b.phone);
+        const secretNote = (noteKey && customerNotesMap[noteKey]) || '';
+        const hasRating = Number(b.rating || 0) > 0;
+        const fbType = b.feedbackType || 'review';
+        const isComplaint = fbType === 'complaint' || (hasRating && Number(b.rating) < 4);
+        const fbTypeLabel = fbType === 'complaint' ? 'شكوى عميل' : fbType === 'suggestion' ? 'اقتراح' : 'تقييم وملاحظة';
+        const trackBackupUrl = custWa
+          ? `https://wa.me/${custWa}?text=${encodeURIComponent(b.status === 'مكتمل' ? buildCompleteWaMessage(oid) : buildAcceptWaMessage(oid))}`
+          : '';
         return `
         <article class="booking-admin-card">
           <div class="booking-admin-head">
             <div>
-              <div class="booking-admin-name">${escapeHtml(b.customerName || '—')} · <span class="booking-plate-chip ltr">${escapeHtml(b.plateNumber || '—')}</span> ${isLockedPaid ? '<span class="lock-badge">🔒 مدفوعة (مقفلة)</span>' : ''}</div>
-              <div class="booking-admin-sub">#${escapeHtml(b.id.slice(0, 8).toUpperCase())} · ${escapeHtml(b.location || '')} · ${escapeHtml(b.paymentMethod || 'كاش')} ${b.mbankRef ? `(${escapeHtml(b.mbankRef)})` : ''}</div>
+              <div class="booking-admin-name">
+                ${escapeHtml(b.customerName || '—')} · <span class="booking-plate-chip ltr">${escapeHtml(b.plateNumber || '—')}</span>
+                ${isLockedPaid ? '<span class="lock-badge">🔒 مدفوعة (مؤكدة)</span>' : ''}
+                ${isComplaint ? '<span class="complaint-alert-badge">⚠ شكوى عميل</span>' : ''}
+              </div>
+              <div class="booking-admin-sub">${escapeHtml(oid)} · ${escapeHtml(b.location || '')} · ${escapeHtml(b.paymentMethod || 'كاش')} ${b.mbankRef ? `(${escapeHtml(b.mbankRef)})` : ''} ${b.completedByName ? `· نُفّذ بواسطة: ${escapeHtml(b.completedByName)}` : ''}</div>
             </div>
-            <span class="status-pill ${b.status === 'مكتمل' ? 'status-done' : b.status === 'في الطريق' ? 'status-onway' : 'status-new'}">${escapeHtml(b.status || 'جديد')}</span>
+            <span class="status-pill ${b.status === 'مكتمل' ? 'status-done' : b.status === 'في الطريق' ? 'status-onway' : 'status-new'}">${escapeHtml(TRACK_STAGE_LABELS_AR[b.status || 'جديد'] || b.status || 'جديد')}</span>
           </div>
 
           <div class="booking-admin-grid">
             <div class="booking-meta-cell"><span class="booking-meta-label">الباقة / الإجمالي</span><span class="booking-meta-val" style="color:var(--gold-bright);">${escapeHtml(b.packageName || '')} — <span class="num">${escapeHtml(b.totalAmount || 0)} AED</span></span></div>
-            <div class="booking-meta-cell"><span class="booking-meta-label">إسناد لعامل ميداني</span>
+            <div class="booking-meta-cell"><span class="booking-meta-label">إسناد لعامل ميداني (جميع المسجلين)</span>
               <select class="select" style="min-height:36px;padding:4px 10px;" data-assign-worker="${escapeHtml(b.id)}">
-                <option value="">غير مسند</option>
-                ${workers.map((w) => `<option value="${escapeHtml(w.email)}" ${b.assignedWorkerEmail === w.email ? 'selected' : ''}>${escapeHtml(w.name)} (${escapeHtml(w.email)})</option>`).join('')}
+                <option value="">غير مسند (تنفيذ مباشر للمشرف)</option>
+                ${workers.map((w) => {
+                  const st = getWorkerLiveStatus(w);
+                  const dot = st === 'online' ? '🟢 متصل' : st === 'busy' ? '🟠 مشغول' : '🔴 مغلق';
+                  return `<option value="${escapeHtml(w.email)}" ${b.assignedWorkerEmail === w.email ? 'selected' : ''}>${escapeHtml(w.name)} — ${dot}</option>`;
+                }).join('')}
               </select>
             </div>
           </div>
 
-          <div class="booking-admin-actions">
+          <div class="admin-stage-btns-5" role="group" aria-label="تحديث مراحل الطلب">
+            ${ADMIN_STAGES_5.map((st) => `<button type="button" class="adm-stage-btn ${st.cls} ${b.status === st.value ? 'active' : ''}" data-adm-stage-btn="${escapeHtml(st.value)}" data-adm-id="${escapeHtml(b.id)}">${escapeHtml(st.label)}</button>`).join('')}
+          </div>
+
+          ${(hasRating || b.reviewText || fbType === 'complaint' || fbType === 'suggestion') ? `
+            <div class="admin-feedback-box ${isComplaint ? 'is-complaint' : ''}">
+              <div class="admin-feedback-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${hasRating ? `<span class="admin-stars-inline">${'★'.repeat(Math.min(5, Number(b.rating)))}${'☆'.repeat(Math.max(0, 5 - Number(b.rating)))}</span>` : ''}
+                  <span class="status-pill ${isComplaint ? 'status-paused' : 'status-active'}">${escapeHtml(fbTypeLabel)}</span>
+                </div>
+                ${isComplaint && custWa ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${custWa}?text=${encodeURIComponent(`عزيزنا العميل / عزيزتنا العميلة،\nنتواصل معكم من إدارة السهم الفضي لغسيل السيارات في المواقف بخصوص ملاحظتكم على الطلب رقم ${oid}، ونعتذر عن أي إزعاج ونرغب بخدمتكم فوراً.`)}" target="_blank" rel="noopener noreferrer">تواصل واتساب فوري</a>` : ''}
+              </div>
+              ${b.reviewText ? `<div style="font-size:0.84rem;color:#e2e8f0;">${escapeHtml(b.reviewText)}</div>` : ''}
+            </div>` : ''}
+
+          ${userRole === 'super_admin' && noteKey ? `
+            <div class="internal-note-box">
+              <label class="internal-note-label">🔒 ملاحظات داخلية سرية عن الموقع/العميل (للإدارة والعمال فقط — مرتبطة برقم الهاتف ${escapeHtml(b.phone || '')})</label>
+              <div class="internal-note-row">
+                <input class="input" type="text" data-intnote-input="${escapeHtml(noteKey)}" value="${escapeHtml(secretNote)}" placeholder="مثال: موقف P2 بجانب المصعد — مفتاح لدى الحارس..." />
+                <button type="button" class="btn btn-silver-outline btn-sm" data-intnote-save="${escapeHtml(noteKey)}">حفظ الملاحظة</button>
+              </div>
+            </div>` : ''}
+
+          <div class="booking-admin-actions" style="margin-top:10px;">
             <select class="select booking-status-select" data-adm-status="${escapeHtml(b.id)}">
-              ${ALL_STATUSES.map((st) => `<option value="${st}" ${(b.status || 'جديد') === st ? 'selected' : ''}>${escapeHtml(isAr() ? (st === 'قيد التنفيذ' ? 'جاري الغسيل' : st === 'مكتمل' ? 'تم الانتهاء' : st) : (STAGE_LABELS_EN[st] || st))}</option>`).join('')}
+              ${ALL_STATUSES.map((st) => `<option value="${st}" ${(b.status || 'جديد') === st ? 'selected' : ''}>${escapeHtml(isAr() ? (TRACK_STAGE_LABELS_AR[st] || st) : (STAGE_LABELS_EN[st] || st))}</option>`).join('')}
             </select>
             <div class="booking-action-btns">
               ${!isLockedPaid && b.paymentMethod !== 'Mbank' ? `<button type="button" class="btn btn-ghost btn-sm" data-mark-paid="${escapeHtml(b.id)}">اعتماد الدفع وقفل المبلغ</button>` : ''}
-              ${b.paymentMethod === 'Mbank' ? `<button type="button" class="btn ${b.mbankVerified ? 'btn-wa' : 'btn-ghost'} btn-sm" data-verify-mbank="${escapeHtml(b.id)}" data-cur="${b.mbankVerified ? '1' : '0'}">${b.mbankVerified ? '✓ مؤكد Mbank' : 'تأكيد تحويل Mbank'}</button>` : ''}
+              ${b.paymentMethod === 'Mbank' ? `<button type="button" class="btn ${b.mbankVerified ? 'btn-wa' : 'btn-gold'} btn-sm" data-verify-mbank="${escapeHtml(b.id)}" data-cur="${b.mbankVerified ? '1' : '0'}">${b.mbankVerified ? '✓ تم تأكيد استلام Mbank' : 'تأكيد استلام المبلغ'}</button>` : ''}
               <a class="btn btn-silver-outline btn-sm" href="${escapeHtml(buildWorkerDispatchWa(b, assignedWk))}" target="_blank" rel="noopener noreferrer">إرسال للعامل واتساب</a>
+              ${trackBackupUrl ? `<a class="btn btn-wa btn-sm" href="${escapeHtml(trackBackupUrl)}" target="_blank" rel="noopener noreferrer">إعادة إرسال رابط التتبع</a>` : ''}
               <button type="button" class="btn btn-silver-outline btn-sm" data-adm-inv="${escapeHtml(b.id)}">الفاتورة</button>
-              ${normalizeCustomerWa(b.phone) ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${normalizeCustomerWa(b.phone)}?text=${encodeURIComponent(`مرحباً ${b.customerName}، تحديث طلبك رقم ${b.id.slice(0,8).toUpperCase()}: ${b.status}`)}" target="_blank" rel="noopener noreferrer">واتساب العميل</a>` : ''}
               ${isConfirm
                 ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-adm-cdel="${escapeHtml(b.id)}">تأكيد نهائي للحذف</button><button type="button" class="btn btn-ghost btn-sm" data-adm-cancel>إلغاء</button>`
                 : `<button type="button" class="btn btn-danger-ghost btn-sm" data-adm-del="${escapeHtml(b.id)}">حذف</button>`}
@@ -2714,7 +3034,12 @@ try {
       })
       .join('');
 
-    list.querySelectorAll('[data-adm-status]').forEach((s) => s.addEventListener('change', () => updateBookingField(s.getAttribute('data-adm-status'), { status: s.value })));
+    list.querySelectorAll('[data-adm-stage-btn]').forEach((btn) =>
+      btn.addEventListener('click', () => handleBookingStatusTransition(btn.getAttribute('data-adm-id'), btn.getAttribute('data-adm-stage-btn')))
+    );
+    list.querySelectorAll('[data-adm-status]').forEach((s) =>
+      s.addEventListener('change', () => handleBookingStatusTransition(s.getAttribute('data-adm-status'), s.value))
+    );
     list.querySelectorAll('[data-assign-worker]').forEach((s) =>
       s.addEventListener('change', () => {
         const em = s.value;
@@ -2728,7 +3053,23 @@ try {
     list.querySelectorAll('[data-verify-mbank]').forEach((btn) =>
       btn.addEventListener('click', () => {
         const nextVal = btn.getAttribute('data-cur') !== '1';
-        updateBookingField(btn.getAttribute('data-verify-mbank'), { mbankVerified: nextVal, isPaid: nextVal });
+        updateBookingField(btn.getAttribute('data-verify-mbank'), { mbankVerified: nextVal, isPaid: nextVal, paidAt: nextVal ? new Date().toISOString() : '' });
+      })
+    );
+    list.querySelectorAll('[data-intnote-save]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-intnote-save');
+        const inp = list.querySelector(`[data-intnote-input="${CSS.escape(key)}"]`);
+        const noteText = (inp?.value || '').trim();
+        if (!db || !key) return;
+        try {
+          await setDoc(doc(db, 'customer_notes', key), { note: noteText, phoneKey: key, updatedAt: serverTimestamp(), updatedBy: currentUser?.email || '' }, { merge: true });
+          customerNotesMap[key] = noteText;
+          showToast('تم حفظ الملاحظة الداخلية السرية لهذا العميل!');
+          renderAdminBookings();
+        } catch {
+          showToast('تعذر حفظ الملاحظة — تأكد من نشر قواعد Firestore الجديدة.');
+        }
       })
     );
     list.querySelectorAll('[data-adm-inv]').forEach((btn) =>
@@ -2984,9 +3325,18 @@ try {
       .join('');
     list.querySelectorAll('[data-wrk-del]').forEach((b) =>
       b.addEventListener('click', async () => {
-        try { await deleteDoc(doc(db, 'workers', b.getAttribute('data-wrk-del'))); showToast('تم حذف العامل'); } catch {}
+        const wid = b.getAttribute('data-wrk-del');
+        const wk = workers.find((x) => x.id === wid);
+        try {
+          await deleteDoc(doc(db, 'workers', wid));
+          if (wk?.email) {
+            deleteDoc(doc(db, 'staff_roles', wk.email.toLowerCase())).catch(() => {});
+          }
+          showToast('تم حذف العامل');
+        } catch {}
       })
     );
+    if (userRole === 'super_admin') renderLiveDriversMonitor();
   }
 
   function renderAdminAccounting() {
@@ -3038,37 +3388,52 @@ try {
       );
     }
 
-    // Worker Commission Calculator
+    // Worker Commission Calculator + Direct Super Admin Attribution
     const commList = document.getElementById('workerCommissionsList');
     if (commList) {
-      if (!workers.length) {
-        commList.innerHTML = `<div class="offers-empty">أضف العمال من تبويب إدارة العمال لحساب المستحقات والعمولات تلقائياً.</div>`;
-      } else {
-        commList.innerHTML = workers
-          .map((w) => {
-            const done = bookings.filter(
-              (b) => b.status === 'مكتمل' && (b.assignedWorkerEmail || '').toLowerCase() === (w.email || '').toLowerCase()
-            );
-            const totalBilled = done.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
-            const cType = w.commissionType === 'fixed' ? 'fixed' : 'percent';
-            const cVal = Number(w.commissionValue != null ? w.commissionValue : 25);
-            const earned = cType === 'fixed'
-              ? done.length * cVal
-              : Math.round(totalBilled * (cVal / 100) * 100) / 100;
-            const rateTxt = cType === 'fixed' ? `${cVal} AED / غسلة` : `${cVal}% من إجمالي الغسلات`;
-            return `
-              <div class="dash-offer-item">
-                <div class="dash-offer-top">
-                  <div>
-                    <div class="dash-offer-title">${escapeHtml(w.name)}</div>
-                    <div class="dash-offer-meta">${done.length} غسلة مكتملة · إجمالي التحصيل: <strong class="num">${Math.round(totalBilled)} AED</strong> · ${escapeHtml(rateTxt)}</div>
-                  </div>
-                  <strong class="num" style="color:var(--gold-bright);font-size:1.05rem;">${earned} AED</strong>
+      const workerEmailsSet = new Set(workers.map((w) => (w.email || '').toLowerCase()));
+      const directAdminDone = bookings.filter(
+        (b) => b.status === 'مكتمل' && (!b.assignedWorkerEmail || !workerEmailsSet.has((b.assignedWorkerEmail || '').toLowerCase()))
+      );
+      const directAdminTotal = directAdminDone.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+
+      const workerCards = workers
+        .map((w) => {
+          const done = bookings.filter(
+            (b) => b.status === 'مكتمل' && (b.assignedWorkerEmail || '').toLowerCase() === (w.email || '').toLowerCase()
+          );
+          const totalBilled = done.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+          const cType = w.commissionType === 'fixed' ? 'fixed' : 'percent';
+          const cVal = Number(w.commissionValue != null ? w.commissionValue : 25);
+          const earned = cType === 'fixed'
+            ? done.length * cVal
+            : Math.round(totalBilled * (cVal / 100) * 100) / 100;
+          const rateTxt = cType === 'fixed' ? `${cVal} AED / غسلة` : `${cVal}% من إجمالي الغسلات`;
+          return `
+            <div class="dash-offer-item">
+              <div class="dash-offer-top">
+                <div>
+                  <div class="dash-offer-title">${escapeHtml(w.name)}</div>
+                  <div class="dash-offer-meta">${done.length} غسلة مكتملة · إجمالي التحصيل: <strong class="num">${Math.round(totalBilled)} AED</strong> · ${escapeHtml(rateTxt)}</div>
                 </div>
-              </div>`;
-          })
-          .join('');
-      }
+                <strong class="num" style="color:var(--gold-bright);font-size:1.05rem;">${earned} AED</strong>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      const directCard = `
+        <div class="dash-offer-item">
+          <div class="dash-offer-top">
+            <div>
+              <div class="dash-offer-title">التنفيذ المباشر للمشرف الأعلى</div>
+              <div class="dash-offer-meta">${directAdminDone.length} غسلة مكتملة بدون عامل مُعيّن · إجمالي التحصيل: <strong class="num">${Math.round(directAdminTotal)} AED</strong></div>
+            </div>
+            <strong class="num" style="color:#86efac;font-size:1.05rem;">${Math.round(directAdminTotal)} AED</strong>
+          </div>
+        </div>`;
+
+      commList.innerHTML = workerCards + directCard;
     }
   }
 
@@ -3217,9 +3582,244 @@ try {
     });
   }
 
+  // ---------- Live Driver Presence Monitoring (Super Admin Only — 3 Strict Colors) ----------
+  const ACTIVE_ORDER_STATUSES = ['في الطريق', 'وصلت للموقع', 'قيد التنفيذ'];
+  const DRIVER_ONLINE_WINDOW_MS = 2 * 60 * 1000;
+
+  async function resolveWorkerDocId(user) {
+    if (!db || !user?.email) return null;
+    if (workerDocIdCache) return workerDocIdCache;
+    const email = user.email.toLowerCase();
+    const cached = workers.find((w) => (w.email || '').toLowerCase() === email);
+    if (cached?.id) {
+      workerDocIdCache = cached.id;
+      return cached.id;
+    }
+    try {
+      const snap = await getDocs(collection(db, 'workers'));
+      const hit = snap.docs.find((d) => (d.data().email || '').toLowerCase() === email);
+      if (hit) {
+        workerDocIdCache = hit.id;
+        return hit.id;
+      }
+    } catch {}
+    return null;
+  }
+
+  async function markWorkerPresence(isOnline) {
+    if (!db || !currentUser || userRole !== 'worker') return;
+    try {
+      const docId = await resolveWorkerDocId(currentUser);
+      if (!docId) return;
+      await updateDoc(doc(db, 'workers', docId), {
+        isOnline: Boolean(isOnline),
+        lastSeen: serverTimestamp()
+      });
+    } catch {}
+  }
+
+  function startWorkerHeartbeat() {
+    if (!currentUser || userRole !== 'worker') return;
+    if (workerHeartbeatTimer) return;
+    markWorkerPresence(true);
+    workerHeartbeatTimer = setInterval(() => {
+      if (currentView === 'worker' && currentUser && userRole === 'worker') {
+        markWorkerPresence(true);
+      }
+    }, 60 * 1000);
+  }
+
+  function stopWorkerHeartbeat(sendOffline = true) {
+    if (workerHeartbeatTimer) {
+      clearInterval(workerHeartbeatTimer);
+      workerHeartbeatTimer = null;
+    }
+    if (sendOffline && currentUser && userRole === 'worker') {
+      markWorkerPresence(false);
+    }
+  }
+
+  function stopDriversRefreshTimer() {
+    if (driversRefreshTimer) {
+      clearInterval(driversRefreshTimer);
+      driversRefreshTimer = null;
+    }
+  }
+
+  function startDriversRefreshTimer() {
+    stopDriversRefreshTimer();
+    if (userRole !== 'super_admin') return;
+    driversRefreshTimer = setInterval(() => {
+      if (currentView === 'dashboard' && userRole === 'super_admin') {
+        renderLiveDriversMonitor();
+      }
+    }, 30 * 1000);
+  }
+
+  function parsePresenceMs(ts) {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    if (typeof ts === 'number') return ts;
+    const parsed = Date.parse(String(ts));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function formatRelativeLastSeen(ms) {
+    if (!ms) return isAr() ? 'لم يسجل دخول بعد' : 'Never active';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (diffSec < 60) return isAr() ? 'الآن' : 'Just now';
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return isAr() ? `منذ ${mins} د` : `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return isAr() ? `منذ ${hrs} س` : `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return isAr() ? `منذ ${days} يوم` : `${days}d ago`;
+  }
+
+  function renderLiveDriversMonitor() {
+    const card = document.getElementById('liveDriversCard');
+    if (!card) return;
+    if (userRole !== 'super_admin') {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+
+    const onlineCountEl = document.getElementById('drvCountOnline');
+    const busyCountEl = document.getElementById('drvCountBusy');
+    const offlineCountEl = document.getElementById('drvCountOffline');
+    const listEl = document.getElementById('liveDriversList');
+    if (!listEl) return;
+
+    if (!workers.length) {
+      if (onlineCountEl) onlineCountEl.textContent = '0';
+      if (busyCountEl) busyCountEl.textContent = '0';
+      if (offlineCountEl) offlineCountEl.textContent = '0';
+      listEl.innerHTML = `<div class="offers-empty">${isAr() ? 'لا يوجد سائقون مسجلون حالياً.' : 'No registered drivers yet.'}</div>`;
+      return;
+    }
+
+    const now = Date.now();
+    let onlineCount = 0;
+    let busyCount = 0;
+    let offlineCount = 0;
+
+    const rows = workers.map((w) => {
+      const wEmail = (w.email || '').toLowerCase();
+      const lastMs = parsePresenceMs(w.lastSeen);
+      const isRecent = lastMs > 0 && (now - lastMs) < DRIVER_ONLINE_WINDOW_MS;
+      const isOnlineFlag = w.isOnline !== false;
+      const activeOrder = bookings.find(
+        (b) => (b.assignedWorkerEmail || '').toLowerCase() === wEmail && ACTIVE_ORDER_STATUSES.includes(b.status)
+      );
+
+      let statusKey = 'offline';
+      let statusLabel = isAr() ? 'مغلق' : 'Offline';
+      if (isOnlineFlag && isRecent) {
+        if (activeOrder) {
+          statusKey = 'busy';
+          statusLabel = isAr() ? 'مشغول بطلب' : 'Busy';
+          busyCount++;
+        } else {
+          statusKey = 'online';
+          statusLabel = isAr() ? 'متصل / متاح' : 'Online';
+          onlineCount++;
+        }
+      } else {
+        offlineCount++;
+      }
+
+      const rawPhone = sanitizePhone(w.phone || '');
+      const waPhone = normalizeCustomerWa(w.phone || '');
+      const activeOrderHtml = statusKey === 'busy' && activeOrder
+        ? `<div class="driver-active-order">${isAr() ? 'طلب نشط:' : 'Active:'} <strong>${escapeHtml(activeOrder.plateNumber || '—')}</strong> · ${escapeHtml(activeOrder.location || '')} · ${escapeHtml(isAr() ? (TRACK_STAGE_LABELS_AR[activeOrder.status] || activeOrder.status) : (STAGE_LABELS_EN[activeOrder.status] || activeOrder.status))}</div>`
+        : '';
+
+      return {
+        orderRank: statusKey === 'online' ? 0 : statusKey === 'busy' ? 1 : 2,
+        html: `
+          <div class="driver-live-row is-${statusKey}">
+            <div class="driver-live-info">
+              <div class="driver-live-name-row">
+                <span class="drv-pill ${statusKey}"><span class="driver-sum-dot dot-${statusKey}"></span>${escapeHtml(statusLabel)}</span>
+                <strong class="driver-live-name">${escapeHtml(w.name || wEmail)}</strong>
+              </div>
+              <div class="driver-live-meta">
+                <span class="ltr">${escapeHtml(w.email || '')}</span>
+                ${w.area ? `<span>· ${escapeHtml(w.area)}</span>` : ''}
+                <span>· ${isAr() ? 'آخر ظهور:' : 'Last seen:'} ${escapeHtml(formatRelativeLastSeen(lastMs))}</span>
+              </div>
+              ${activeOrderHtml}
+            </div>
+            <div class="driver-live-actions">
+              ${rawPhone ? `<a class="btn btn-silver-outline btn-sm" href="tel:+${escapeHtml(rawPhone)}">${isAr() ? 'اتصال' : 'Call'}</a>` : ''}
+              ${waPhone ? `<a class="btn btn-wa btn-sm" href="https://wa.me/${escapeHtml(waPhone)}" target="_blank" rel="noopener noreferrer">${isAr() ? 'واتساب' : 'WhatsApp'}</a>` : ''}
+            </div>
+          </div>`
+      };
+    });
+
+    rows.sort((a, b) => a.orderRank - b.orderRank);
+    if (onlineCountEl) onlineCountEl.textContent = String(onlineCount);
+    if (busyCountEl) busyCountEl.textContent = String(busyCount);
+    if (offlineCountEl) offlineCountEl.textContent = String(offlineCount);
+    listEl.innerHTML = rows.map((r) => r.html).join('');
+  }
+
+  // ---------- Unified Red Logout & Guest Mode ----------
+  async function performSignOut(stayGuest = false) {
+    if (currentUser && userRole === 'worker') {
+      await markWorkerPresence(false);
+    }
+    stopWorkerHeartbeat(false);
+    stopDriversRefreshTimer();
+    stopAuthedSubscriptions();
+    workerDocIdCache = null;
+    if (liveEditMode) setLiveEditMode(false);
+    sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
+    if (stayGuest) sessionStorage.setItem(GUEST_MODE_KEY, '1');
+    else sessionStorage.removeItem(GUEST_MODE_KEY);
+
+    if (auth && auth.currentUser) {
+      try { await signOut(auth); } catch {}
+    }
+
+    currentUser = null;
+    userRole = 'guest';
+    activeSubAdminPerms = new Set();
+    bookings = [];
+    workers = [];
+    expenses = [];
+    wallets = [];
+    cachedProfile = { displayName: '', phone: '' };
+
+    document.getElementById('liveEditBar')?.classList.add('hidden');
+    document.getElementById('dashOpenLiveEditBtn')?.classList.add('hidden');
+    document.getElementById('liveDriversCard')?.classList.add('hidden');
+    document.getElementById('profileModal')?.classList.add('hidden');
+    document.getElementById('headerAvatarMenu')?.classList.add('hidden');
+    document.getElementById('headerAvatarBtn')?.setAttribute('aria-expanded', 'false');
+    document.getElementById('welcomeModal')?.classList.add('hidden');
+
+    updateHeaderAvatar();
+    switchView('main', 'hero');
+    showToast(stayGuest
+      ? (isAr() ? 'أنت تتصفح الموقع الآن كزائر' : 'Continuing as guest')
+      : (isAr() ? 'تم تسجيل الخروج بنجاح' : 'Signed out successfully'));
+  }
+
   // ---------- View Switching ----------
   function switchView(viewName, scrollTargetId) {
+    const prevView = currentView;
     currentView = viewName;
+    if (prevView === 'worker' && viewName !== 'worker') {
+      stopWorkerHeartbeat(true);
+    }
+    if (prevView === 'dashboard' && viewName !== 'dashboard') {
+      stopDriversRefreshTimer();
+    }
+
     document.body.classList.toggle('battery-saver-mode', viewName === 'worker');
     document.getElementById('mainView')?.classList.toggle('hidden', viewName !== 'main');
     document.getElementById('accountView')?.classList.toggle('hidden', viewName !== 'account');
@@ -3238,6 +3838,7 @@ try {
     } else if (viewName === 'worker') {
       window.scrollTo({ top: 0 });
       renderWorkerDashboard();
+      if (currentUser && userRole === 'worker') startWorkerHeartbeat();
     } else if (viewName === 'dashboard') {
       window.scrollTo({ top: 0 });
       syncAdminGate();
@@ -3251,16 +3852,20 @@ try {
     const loadEl = document.getElementById('adminAuthLoading');
     const loginEl = document.getElementById('adminLoginSection');
     const contentEl = document.getElementById('adminDashboardContent');
+    const drvCard = document.getElementById('liveDriversCard');
     if (!authResolved && auth) {
       loadEl?.classList.remove('hidden');
       loginEl?.classList.add('hidden');
       contentEl?.classList.add('hidden');
+      drvCard?.classList.add('hidden');
       return;
     }
     loadEl?.classList.add('hidden');
     if (!currentUser || !isAnyAdmin()) {
       loginEl?.classList.remove('hidden');
       contentEl?.classList.add('hidden');
+      drvCard?.classList.add('hidden');
+      stopDriversRefreshTimer();
       return;
     }
     loginEl?.classList.add('hidden');
@@ -3270,6 +3875,14 @@ try {
       : `${currentUser.email} (مشرف مساعد)`;
     document.getElementById('dashOpenLiveEditBtn')?.classList.toggle('hidden', userRole !== 'super_admin');
     document.getElementById('liveEditBar')?.classList.toggle('hidden', userRole !== 'super_admin');
+    if (userRole === 'super_admin') {
+      drvCard?.classList.remove('hidden');
+      renderLiveDriversMonitor();
+      startDriversRefreshTimer();
+    } else {
+      drvCard?.classList.add('hidden');
+      stopDriversRefreshTimer();
+    }
     setAdminTab(activeAdminTab);
   }
 
@@ -3352,12 +3965,13 @@ try {
       bookings = next;
 
       const syncEl = document.getElementById('bookingsSyncStatus');
-      if (syncEl) syncEl.textContent = isAr() ? `متزامن مباشرة · ${bookings.length} طلب` : `Live Synced · ${bookings.length} orders`;
+      if (syncEl) syncEl.textContent = isAr() ? `إجمالي الطلبات: ${bookings.length}` : `Total Orders: ${bookings.length}`;
 
       if (currentView === 'dashboard' && activeAdminTab === 'bookings') renderAdminBookings();
       if (currentView === 'dashboard' && activeAdminTab === 'accounting') renderAdminAccounting();
       if (currentView === 'dashboard' && activeAdminTab === 'bi') renderAdminBi();
       if (currentView === 'dashboard' && activeAdminTab === 'workers') renderAdminWorkers();
+      if (currentView === 'dashboard' && userRole === 'super_admin') renderLiveDriversMonitor();
       if (currentView === 'worker') renderWorkerDashboard();
       if (currentView === 'account') renderCustomerAccount();
       if (!document.getElementById('kioskOverlay')?.classList.contains('hidden')) renderKioskBoard();
@@ -3367,9 +3981,17 @@ try {
       if (hasAdminPerm('workers') || hasAdminPerm('bookings') || hasAdminPerm('accounting')) {
         workersUnsub = onSnapshot(collection(db, 'workers'), (snap) => {
           workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          // Keep staff_roles synced for existing workers so secret notes stay accessible to workers only
+          if (userRole === 'super_admin') {
+            workers.forEach((w) => {
+              const em = (w.email || '').toLowerCase();
+              if (em) setDoc(doc(db, 'staff_roles', em), { email: em, role: 'worker' }, { merge: true }).catch(() => {});
+            });
+          }
           if (currentView === 'dashboard' && activeAdminTab === 'workers') renderAdminWorkers();
           if (currentView === 'dashboard' && activeAdminTab === 'bookings') renderAdminBookings();
           if (currentView === 'dashboard' && activeAdminTab === 'accounting') renderAdminAccounting();
+          if (currentView === 'dashboard' && userRole === 'super_admin') renderLiveDriversMonitor();
         }, () => {});
       }
 
@@ -3387,11 +4009,24 @@ try {
         }, () => {});
       }
     }
+
+    if (isAnyAdmin() || userRole === 'worker') {
+      customerNotesUnsub = onSnapshot(collection(db, 'customer_notes'), (snap) => {
+        const nextMap = {};
+        snap.docs.forEach((d) => {
+          nextMap[d.id] = d.data()?.note || '';
+        });
+        customerNotesMap = nextMap;
+        if (currentView === 'dashboard' && activeAdminTab === 'bookings') renderAdminBookings();
+        if (currentView === 'worker') renderWorkerDashboard();
+      }, () => {});
+    }
   }
 
   function stopAuthedSubscriptions() {
-    [bookingsUnsub, workersUnsub, expensesUnsub, walletsUnsub].forEach((fn) => { if (typeof fn === 'function') fn(); });
-    bookingsUnsub = workersUnsub = expensesUnsub = walletsUnsub = null;
+    [bookingsUnsub, workersUnsub, expensesUnsub, walletsUnsub, customerNotesUnsub].forEach((fn) => { if (typeof fn === 'function') fn(); });
+    bookingsUnsub = workersUnsub = expensesUnsub = walletsUnsub = customerNotesUnsub = null;
+    customerNotesMap = {};
   }
 
   async function resolveUserRole(user) {
@@ -3476,64 +4111,108 @@ try {
     return '';
   }
 
+  function getRoleBadgeText() {
+    if (userRole === 'super_admin') return isAr() ? 'المشرف الأعلى' : 'Super Admin';
+    if (userRole === 'sub_admin') return isAr() ? 'مشرف مساعد' : 'Sub-Admin';
+    if (userRole === 'worker') return isAr() ? 'عامل ميداني' : 'Field Driver';
+    return isAr() ? 'عميل' : 'Customer';
+  }
+
   function updateHeaderAvatar() {
+    const loginBtn = document.getElementById('headerLoginBtn');
+    const avatarWrap = document.getElementById('headerAvatarWrap');
     const img = document.getElementById('headerAvatarImg');
     const initEl = document.getElementById('headerAvatarInitial');
     const iconEl = document.getElementById('headerAvatarIcon');
     const ddName = document.getElementById('ddUserName');
     const ddEmail = document.getElementById('ddUserEmail');
-    const roleBtn = document.getElementById('ddRoleShortcutBtn');
-    const roleLabel = document.getElementById('ddRoleShortcutLabel');
-    const authLabel = document.getElementById('ddAuthActionLabel');
+    const ddRoleBadge = document.getElementById('ddRoleBadge');
+    const ddWorkerBtn = document.getElementById('ddWorkerTasksBtn');
+    const ddAdminBtn = document.getElementById('ddAdminDashBtn');
+    const ddAdminLabel = document.getElementById('ddAdminDashLabel');
 
+    const isAuthed = Boolean(currentUser && !sessionStorage.getItem(GUEST_MODE_KEY));
+    loginBtn?.classList.toggle('hidden', isAuthed);
+    avatarWrap?.classList.toggle('hidden', !isAuthed);
+
+    if (!isAuthed) {
+      document.getElementById('headerAvatarMenu')?.classList.add('hidden');
+      document.getElementById('headerAvatarBtn')?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+
+    const displayName = (cachedProfile.displayName || currentUser.displayName || (currentUser.email || '').split('@')[0] || (isAr() ? 'عضو السهم الفضي' : 'Member')).trim();
     const avatarSrc = getActiveAvatarSrc();
+
     if (img && initEl && iconEl) {
       if (avatarSrc) {
         img.src = avatarSrc;
         img.classList.remove('hidden');
         initEl.classList.add('hidden');
         iconEl.classList.add('hidden');
-      } else if (currentUser) {
-        const ch = (currentUser.displayName || currentUser.email || 'U').trim().charAt(0).toUpperCase();
+      } else {
+        const ch = (displayName || currentUser.email || 'U').trim().charAt(0).toUpperCase();
         initEl.textContent = ch;
         initEl.classList.remove('hidden');
         img.classList.add('hidden');
         iconEl.classList.add('hidden');
-      } else {
-        iconEl.classList.remove('hidden');
-        img.classList.add('hidden');
-        initEl.classList.add('hidden');
       }
     }
 
-    if (ddName) {
-      ddName.textContent = currentUser
-        ? (currentUser.displayName || (currentUser.email || '').split('@')[0] || (isAr() ? 'عميل السهم الفضي' : 'Member'))
-        : (isAr() ? 'زائر' : 'Guest');
+    if (ddName) ddName.textContent = displayName;
+    if (ddEmail) ddEmail.textContent = currentUser.email || '';
+    if (ddRoleBadge) {
+      ddRoleBadge.textContent = getRoleBadgeText();
+      ddRoleBadge.setAttribute('data-role', userRole);
     }
-    if (ddEmail) {
-      ddEmail.textContent = currentUser
-        ? (currentUser.email || '')
-        : (isAr() ? 'سجّل الدخول للاستفادة من المحفظة' : 'Sign in to access your wallet');
+    ddWorkerBtn?.classList.toggle('hidden', userRole !== 'worker' && userRole !== 'super_admin');
+    const showAdmin = isAnyAdmin();
+    ddAdminBtn?.classList.toggle('hidden', !showAdmin);
+    if (ddAdminLabel) {
+      ddAdminLabel.textContent = userRole === 'super_admin'
+        ? (isAr() ? 'لوحة الإدارة العليا' : 'Super Admin Panel')
+        : (isAr() ? 'لوحة المشرف المساعد' : 'Sub-Admin Panel');
     }
-    if (roleBtn && roleLabel) {
-      if (userRole === 'super_admin' || userRole === 'sub_admin') {
-        roleBtn.classList.remove('hidden');
-        roleLabel.textContent = userRole === 'super_admin'
-          ? (isAr() ? 'لوحة الإدارة العليا' : 'Super Admin Panel')
-          : (isAr() ? 'لوحة المشرف المساعد' : 'Sub-Admin Panel');
-      } else if (userRole === 'worker') {
-        roleBtn.classList.remove('hidden');
-        roleLabel.textContent = isAr() ? 'بوابة مهام العامل' : 'Field Worker Portal';
+  }
+
+  function syncProfileModalAvatar() {
+    const img = document.getElementById('profileAvatarImg');
+    const initEl = document.getElementById('profileAvatarInitial');
+    const src = getActiveAvatarSrc();
+    const displayName = cachedProfile.displayName || currentUser?.displayName || currentUser?.email || 'U';
+    if (img && initEl) {
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        initEl.classList.add('hidden');
       } else {
-        roleBtn.classList.add('hidden');
+        initEl.textContent = String(displayName).trim().charAt(0).toUpperCase() || 'U';
+        initEl.classList.remove('hidden');
+        img.classList.add('hidden');
       }
     }
-    if (authLabel) {
-      authLabel.textContent = currentUser
-        ? (isAr() ? 'تسجيل الخروج' : 'Sign Out')
-        : (isAr() ? 'تسجيل الدخول / إنشاء حساب' : 'Sign In / Sign Up');
+  }
+
+  function openProfileModal() {
+    if (!currentUser) {
+      document.getElementById('welcomeModal')?.classList.remove('hidden');
+      return;
     }
+    const nameInp = document.getElementById('profName');
+    const phoneInp = document.getElementById('profPhone');
+    const emailInp = document.getElementById('profEmail');
+    const roleDesc = document.getElementById('profileRoleDesc');
+    const errEl = document.getElementById('profileEditError');
+    const passInp = document.getElementById('profNewPass');
+
+    if (nameInp) nameInp.value = cachedProfile.displayName || currentUser.displayName || '';
+    if (phoneInp) phoneInp.value = cachedProfile.phone || '';
+    if (emailInp) emailInp.value = currentUser.email || '';
+    if (roleDesc) roleDesc.textContent = `${getRoleBadgeText()} · ${isAr() ? 'تعديل بياناتك الشخصية وحفظها في حسابك.' : 'Update your profile details.'}`;
+    if (passInp) passInp.value = '';
+    errEl?.classList.add('hidden');
+    syncProfileModalAvatar();
+    document.getElementById('profileModal')?.classList.remove('hidden');
   }
 
   function applyLiveEditAttributes(enable) {
@@ -3629,12 +4308,18 @@ try {
     if (!db || !user?.uid) return;
     try {
       const snap = await getDoc(doc(db, 'profiles', user.uid));
-      if (snap.exists() && snap.data().avatarDataUrl) {
-        savedAvatarCache[user.uid] = snap.data().avatarDataUrl;
-        const map = getSavedAvatars();
-        map[user.uid] = snap.data().avatarDataUrl;
-        try { localStorage.setItem(AVATARS_KEY, JSON.stringify(map)); } catch {}
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        if (d.displayName) cachedProfile.displayName = d.displayName;
+        if (d.phone) cachedProfile.phone = d.phone;
+        if (d.avatarDataUrl) {
+          savedAvatarCache[user.uid] = d.avatarDataUrl;
+          const map = getSavedAvatars();
+          map[user.uid] = d.avatarDataUrl;
+          try { localStorage.setItem(AVATARS_KEY, JSON.stringify(map)); } catch {}
+        }
         updateHeaderAvatar();
+        syncProfileModalAvatar();
       }
     } catch {}
   }
@@ -3648,7 +4333,16 @@ try {
     onAuthStateChanged(auth, async (user) => {
       authResolved = true;
       currentUser = user || null;
-      if (currentUser?.email) recordKnownEmail(currentUser.email);
+      cachedProfile = {
+        displayName: user?.displayName || '',
+        phone: ''
+      };
+      workerDocIdCache = null;
+
+      if (currentUser?.email) {
+        sessionStorage.removeItem(GUEST_MODE_KEY);
+        recordKnownEmail(currentUser.email);
+      }
       userRole = await resolveUserRole(currentUser);
 
       // Show Super Admin Live Edit Bar ONLY for ebrahemahmed815@gmail.com
@@ -3659,11 +4353,23 @@ try {
 
       updateHeaderAvatar();
       if (currentUser) {
+        document.getElementById('welcomeModal')?.classList.add('hidden');
         loadCloudAvatarForUser(currentUser);
         startAuthedSubscriptions();
+        if (userRole === 'worker' && currentView === 'worker') startWorkerHeartbeat();
       } else {
+        stopWorkerHeartbeat(false);
+        stopDriversRefreshTimer();
         stopAuthedSubscriptions();
         bookings = [];
+        workers = [];
+        document.getElementById('liveDriversCard')?.classList.add('hidden');
+        // Show welcome modal ONLY after auth resolves and user is a guest who hasn't dismissed it
+        const params = new URLSearchParams(location.search);
+        const isDirectRoute = params.has('track') || ['#admin', '#worker', '#account'].includes(location.hash);
+        if (!isDirectRoute && !sessionStorage.getItem(WELCOME_SEEN_KEY)) {
+          document.getElementById('welcomeModal')?.classList.remove('hidden');
+        }
       }
       if (currentView === 'dashboard') syncAdminGate();
       if (currentView === 'worker') renderWorkerDashboard();
@@ -3707,9 +4413,6 @@ try {
     };
     document.getElementById('drawerCloseBtn')?.addEventListener('click', closeDrawer);
     document.getElementById('drawerBackdrop')?.addEventListener('click', closeDrawer);
-
-    // Offline manual sync
-    document.getElementById('syncDraftsNowBtn')?.addEventListener('click', syncOfflineDrafts);
 
     // Sun Advisor & Package Finder
     document.getElementById('sunAdvisorApplyBtn')?.addEventListener('click', () => {
@@ -3777,20 +4480,6 @@ try {
     document.getElementById('scanPlateBtn')?.addEventListener('click', openCameraScanner);
     document.getElementById('closeCameraBtn')?.addEventListener('click', closeCameraScanner);
     document.getElementById('capturePlateBtn')?.addEventListener('click', captureAndScanPlate);
-
-    // Before photo compression
-    document.getElementById('bookBeforePhoto')?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        beforePhotoDataUrl = await compressImageFile(file, 640, 0.64);
-        const img = document.getElementById('beforePhotoPreview');
-        if (img) { img.src = beforePhotoDataUrl; img.classList.remove('hidden'); }
-        document.getElementById('beforePhotoStatus').textContent = isAr() ? 'تم ضغط وحفظ الصورة ✓' : 'Photo ready ✓';
-      } catch {
-        showToast(isAr() ? 'تعذر قراءة الصورة' : 'Could not read image');
-      }
-    });
 
     // Coupon quick chips & apply
     renderActiveCouponChips();
@@ -3883,7 +4572,11 @@ try {
       });
     });
 
-    // Circular Avatar Dropdown Controls
+    // Guest Header Login Button & Gold-Bordered Circular Avatar Dropdown
+    document.getElementById('headerLoginBtn')?.addEventListener('click', () => {
+      document.getElementById('welcomeModal')?.classList.remove('hidden');
+    });
+
     const avatarBtn = document.getElementById('headerAvatarBtn');
     const avatarMenu = document.getElementById('headerAvatarMenu');
     const closeAvatarMenu = () => {
@@ -3900,52 +4593,133 @@ try {
       if (!document.getElementById('headerAvatarWrap')?.contains(e.target)) closeAvatarMenu();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeAvatarMenu();
+      if (e.key === 'Escape') {
+        closeAvatarMenu();
+        document.getElementById('profileModal')?.classList.add('hidden');
+      }
     });
-    document.getElementById('ddAccountInfoBtn')?.addEventListener('click', () => {
+    document.getElementById('ddProfileBtn')?.addEventListener('click', () => {
       closeAvatarMenu();
-      if (currentUser) switchView('account');
-      else document.getElementById('welcomeModal')?.classList.remove('hidden');
+      openProfileModal();
     });
     document.getElementById('ddWalletOrdersBtn')?.addEventListener('click', () => {
       closeAvatarMenu();
       if (currentUser) switchView('account');
       else document.getElementById('welcomeModal')?.classList.remove('hidden');
     });
-    document.getElementById('ddRoleShortcutBtn')?.addEventListener('click', () => {
+    document.getElementById('ddWorkerTasksBtn')?.addEventListener('click', () => {
+      closeAvatarMenu();
+      if (userRole === 'worker' || userRole === 'super_admin') switchView('worker');
+    });
+    document.getElementById('ddAdminDashBtn')?.addEventListener('click', () => {
       closeAvatarMenu();
       if (isAnyAdmin()) switchView('dashboard');
-      else if (userRole === 'worker') switchView('worker');
     });
-    document.getElementById('ddAuthActionBtn')?.addEventListener('click', () => {
+    document.getElementById('ddLogoutBtn')?.addEventListener('click', () => {
       closeAvatarMenu();
-      if (currentUser) {
-        signOut(auth);
-        showToast(isAr() ? 'تم تسجيل الخروج بنجاح' : 'Signed out');
-      } else {
-        document.getElementById('welcomeModal')?.classList.remove('hidden');
-      }
+      performSignOut(false);
     });
-    document.getElementById('headerAvatarUploadInput')?.addEventListener('change', async (e) => {
+
+    // Profile Edit Modal Controls
+    document.getElementById('closeProfileModalBtn')?.addEventListener('click', () => {
+      document.getElementById('profileModal')?.classList.add('hidden');
+    });
+    document.getElementById('profileAvatarUploadInput')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
+      if (!file || !currentUser) return;
       try {
         const dataUrl = await compressImageFile(file, 200, 0.72);
-        const key = currentUser?.uid || (currentUser?.email || '').toLowerCase() || 'guest';
+        const key = currentUser.uid || (currentUser.email || '').toLowerCase();
         savedAvatarCache[key] = dataUrl;
         const map = getSavedAvatars();
         map[key] = dataUrl;
         try { localStorage.setItem(AVATARS_KEY, JSON.stringify(map)); } catch {}
-        if (db && currentUser?.uid) {
-          setDoc(doc(db, 'profiles', currentUser.uid), { avatarDataUrl: dataUrl, email: currentUser.email || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+        if (db && currentUser.uid) {
+          await setDoc(doc(db, 'profiles', currentUser.uid), {
+            avatarDataUrl: dataUrl,
+            email: currentUser.email || '',
+            updatedAt: serverTimestamp()
+          }, { merge: true }).catch(() => {});
         }
         updateHeaderAvatar();
-        closeAvatarMenu();
+        syncProfileModalAvatar();
         showToast(isAr() ? 'تم تحديث صورتك الشخصية بنجاح!' : 'Profile photo updated!');
       } catch {
         showToast(isAr() ? 'تعذر معالجة الصورة المختارة.' : 'Could not process image.');
       }
       e.target.value = '';
+    });
+    document.getElementById('profileEditForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const nameVal = (document.getElementById('profName')?.value || '').trim();
+      const phoneVal = (document.getElementById('profPhone')?.value || '').trim();
+      const errEl = document.getElementById('profileEditError');
+      errEl?.classList.add('hidden');
+      if (!nameVal) {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'يرجى إدخال الاسم الكامل.' : 'Please enter your name.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      try {
+        await updateProfile(currentUser, { displayName: nameVal }).catch(() => {});
+        if (db) {
+          await setDoc(doc(db, 'profiles', currentUser.uid), {
+            displayName: nameVal,
+            phone: phoneVal,
+            email: currentUser.email || '',
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
+        cachedProfile.displayName = nameVal;
+        cachedProfile.phone = phoneVal;
+        updateHeaderAvatar();
+        syncProfileModalAvatar();
+        showToast(isAr() ? 'تم حفظ بيانات ملفك الشخصي بنجاح!' : 'Profile updated!');
+      } catch {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'تعذر حفظ التعديلات حالياً.' : 'Could not save profile.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    });
+    document.getElementById('toggleProfPass')?.addEventListener('click', () => togglePasswordField('profNewPass', 'toggleProfPass'));
+    document.getElementById('profilePasswordForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const newPass = (document.getElementById('profNewPass')?.value || '');
+      const errEl = document.getElementById('profileEditError');
+      errEl?.classList.add('hidden');
+      if (newPass.length < 6) {
+        if (errEl) {
+          errEl.textContent = isAr() ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.' : 'Password must be at least 6 characters.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      try {
+        await updatePassword(currentUser, newPass);
+        document.getElementById('profNewPass').value = '';
+        showToast(isAr() ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated!');
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.code === 'auth/requires-recent-login'
+            ? (isAr() ? 'لدواعي الأمان، استخدم زر إرسال رابط إعادة التعيين إلى بريدك.' : 'Please use the password reset email link below.')
+            : (isAr() ? 'تعذر تحديث كلمة المرور حالياً.' : 'Could not update password.');
+          errEl.classList.remove('hidden');
+        }
+      }
+    });
+    document.getElementById('profSendResetBtn')?.addEventListener('click', async () => {
+      if (!currentUser?.email || !auth) return;
+      try {
+        await sendPasswordResetEmail(auth, currentUser.email);
+        showToast(isAr() ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك!' : 'Reset link sent to your email!');
+      } catch {
+        showToast(isAr() ? 'تعذر إرسال رابط إعادة التعيين.' : 'Could not send reset email.');
+      }
     });
 
     // Super Admin Live Edit CMS Bar
@@ -3980,9 +4754,20 @@ try {
       sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
       document.getElementById('welcomeModal')?.classList.add('hidden');
     };
+    const continueAsGuest = () => {
+      sessionStorage.setItem(WELCOME_SEEN_KEY, '1');
+      document.getElementById('welcomeModal')?.classList.add('hidden');
+      if (currentUser) {
+        performSignOut(true);
+      } else {
+        sessionStorage.setItem(GUEST_MODE_KEY, '1');
+        updateHeaderAvatar();
+        switchView('main', 'hero');
+      }
+    };
     document.getElementById('closeWelcomeBtn')?.addEventListener('click', dismissWelcome);
-    document.getElementById('continueGuestBtn')?.addEventListener('click', dismissWelcome);
-    document.getElementById('welGuestFallbackBtn')?.addEventListener('click', dismissWelcome);
+    document.getElementById('continueGuestBtn')?.addEventListener('click', continueAsGuest);
+    document.getElementById('welGuestFallbackBtn')?.addEventListener('click', continueAsGuest);
     document.getElementById('welSwitchToSignupBtn')?.addEventListener('click', () => setWelcomeMode('signup'));
     document.getElementById('openAuthFromAccountBtn')?.addEventListener('click', () => document.getElementById('welcomeModal')?.classList.remove('hidden'));
     document.getElementById('toggleWelPassword')?.addEventListener('click', () => togglePasswordField('welPassword', 'toggleWelPassword'));
@@ -4124,9 +4909,11 @@ try {
     });
     document.getElementById('adminLoginBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
     document.getElementById('dashBackBtn')?.addEventListener('click', () => switchView('main', 'hero'));
-    document.getElementById('adminLogoutBtn')?.addEventListener('click', () => signOut(auth));
-    document.getElementById('workerLogoutBtn')?.addEventListener('click', () => signOut(auth));
+    document.getElementById('accountLogoutBtn')?.addEventListener('click', () => performSignOut(false));
+    document.getElementById('adminLogoutBtn')?.addEventListener('click', () => performSignOut(false));
+    document.getElementById('workerLogoutBtn')?.addEventListener('click', () => performSignOut(false));
     document.getElementById('workerRefreshBtn')?.addEventListener('click', renderWorkerDashboard);
+    document.getElementById('refreshDriversPresenceBtn')?.addEventListener('click', renderLiveDriversMonitor);
 
     document.getElementById('enablePushBtn')?.addEventListener('click', async () => {
       if (!('Notification' in window)) return showToast('الإشعارات غير مدعومة');
@@ -4205,7 +4992,7 @@ try {
       populateBookingPackageOptions();
       updateBookingSummary();
       syncContactLinks();
-      showToast('تم حفظ ونشر الإعدادات سحابياً بنجاح!');
+      showToast('تم حفظ ونشر الإعدادات بنجاح!');
     });
 
     // Audio & Push notification test button
@@ -4466,20 +5253,24 @@ try {
       showToast(`تمت إضافة الكوبون ${code}`);
     });
 
-    // Worker add (with Commission Rate)
+    // Worker add (with Commission Rate + staff_roles RBAC sync)
     document.getElementById('adminWorkerForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!db) return;
+      const email = document.getElementById('wrkEmail').value.trim().toLowerCase();
       try {
         await addDoc(collection(db, 'workers'), {
           name: document.getElementById('wrkName').value.trim(),
-          email: document.getElementById('wrkEmail').value.trim().toLowerCase(),
+          email,
           phone: document.getElementById('wrkPhone').value.trim(),
           area: document.getElementById('wrkArea').value.trim(),
           commissionType: document.getElementById('wrkCommType')?.value || 'percent',
           commissionValue: Number(document.getElementById('wrkCommValue')?.value || 25),
           createdAt: serverTimestamp()
         });
+        if (email) {
+          setDoc(doc(db, 'staff_roles', email), { email, role: 'worker' }, { merge: true }).catch(() => {});
+        }
         e.target.reset();
         showToast('تمت إضافة العامل بنجاح');
       } catch {
@@ -4635,13 +5426,60 @@ try {
       switchView('worker');
     } else if (location.hash === '#account') {
       switchView('account');
-    } else if (!sessionStorage.getItem(WELCOME_SEEN_KEY)) {
-      setTimeout(() => {
-        if (!currentUser && !sessionStorage.getItem(WELCOME_SEEN_KEY)) {
-          document.getElementById('welcomeModal')?.classList.remove('hidden');
-        }
-      }, 600);
     }
+
+    // Bind Floating Customer Order Bar & Live Status Alert Popup
+    document.getElementById('cobTrackBtn')?.addEventListener('click', () => {
+      const rec = getSavedActiveOrder();
+      if (!rec) return;
+      clearActiveOrderUnread();
+      document.getElementById('liveOrderAlertBanner')?.classList.add('hidden');
+      switchView('main', 'track');
+      const ti = document.getElementById('trackIdInput');
+      if (ti) ti.value = rec.orderId || rec.id;
+      lookupOrderForTracking(rec.id);
+    });
+    document.getElementById('cobRebookBtn')?.addEventListener('click', rebookLastOrder);
+    document.getElementById('cobDismissBtn')?.addEventListener('click', () => {
+      const rec = getSavedActiveOrder();
+      if (rec) {
+        rec.dismissed = true;
+        rec.unreadUpdate = false;
+        try { localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify(rec)); } catch {}
+      }
+      document.getElementById('customerOrderBar')?.classList.add('hidden');
+    });
+    document.getElementById('liveOrderAlertTrackBtn')?.addEventListener('click', () => {
+      const rec = getSavedActiveOrder();
+      clearActiveOrderUnread();
+      document.getElementById('liveOrderAlertBanner')?.classList.add('hidden');
+      if (rec) {
+        switchView('main', 'track');
+        const ti = document.getElementById('trackIdInput');
+        if (ti) ti.value = rec.orderId || rec.id;
+        lookupOrderForTracking(rec.id);
+      }
+    });
+    document.getElementById('liveOrderAlertCloseBtn')?.addEventListener('click', () => {
+      clearActiveOrderUnread();
+      document.getElementById('liveOrderAlertBanner')?.classList.add('hidden');
+    });
+
+    // Restore floating active customer order banner & live Firestore listener
+    const savedActive = getSavedActiveOrder();
+    if (savedActive && (savedActive.id || savedActive.orderId)) {
+      renderCustomerOrderBar();
+      watchActiveCustomerOrder(savedActive.id || savedActive.orderId);
+    }
+
+    // Ensure workers are marked offline if tab/app closes
+    const handleLeavePage = () => {
+      if (currentUser && userRole === 'worker') {
+        markWorkerPresence(false);
+      }
+    };
+    window.addEventListener('beforeunload', handleLeavePage);
+    window.addEventListener('pagehide', handleLeavePage);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

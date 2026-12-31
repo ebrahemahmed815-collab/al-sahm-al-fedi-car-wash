@@ -57,6 +57,11 @@ service cloud.firestore {
         && (!('customerUid' in d) || d.customerUid == '' || (isSignedIn() && d.customerUid == request.auth.uid));
     }
 
+    function isStaff() {
+      return isSuperAdmin()
+        || (isSignedIn() && userEmail() != '' && exists(/databases/$(database)/documents/staff_roles/$(userEmail())));
+    }
+
     function isAssignedWorkerUpdate() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return isSignedIn()
@@ -64,20 +69,23 @@ service cloud.firestore {
         && resource.data.assignedWorkerEmail is string
         && resource.data.assignedWorkerEmail != ''
         && resource.data.assignedWorkerEmail.lower() == userEmail()
-        && changed.hasOnly(['status', 'beforePhoto', 'afterPhoto', 'updatedAt', 'updatedBy'])
+        && changed.hasOnly(['status', 'beforePhoto', 'afterPhoto', 'updatedAt', 'updatedBy', 'completedAt', 'completedByEmail', 'completedByName'])
         && (!('status' in changed) || isValidBookingStatus(request.resource.data.status))
         && (!('beforePhoto' in changed) || isOptStr(request.resource.data, 'beforePhoto', 900000))
         && (!('afterPhoto' in changed) || isOptStr(request.resource.data, 'afterPhoto', 900000))
-        && (!('updatedBy' in changed) || (request.resource.data.updatedBy is string && request.resource.data.updatedBy.lower() == userEmail()));
+        && (!('updatedBy' in changed) || (request.resource.data.updatedBy is string && request.resource.data.updatedBy.lower() == userEmail()))
+        && (!('completedByEmail' in changed) || isOptStr(request.resource.data, 'completedByEmail', 160))
+        && (!('completedByName' in changed) || isOptStr(request.resource.data, 'completedByName', 120));
     }
 
     function isCustomerRatingUpdate() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasOnly(['rating', 'reviewText'])
+      return changed.hasOnly(['rating', 'reviewText', 'feedbackType', 'feedbackAt'])
         && request.resource.data.rating is number
         && request.resource.data.rating >= 1
         && request.resource.data.rating <= 5
-        && isOptStr(request.resource.data, 'reviewText', 1000);
+        && isOptStr(request.resource.data, 'reviewText', 1000)
+        && (!('feedbackType' in changed) || request.resource.data.feedbackType in ['review', 'suggestion', 'complaint']);
     }
 
     function isValidWalletDeduction(emailId) {
@@ -92,8 +100,10 @@ service cloud.firestore {
     }
 
     function isValidProfile(d) {
-      return d.keys().hasOnly(['avatarDataUrl', 'email', 'updatedAt'])
+      return d.keys().hasOnly(['avatarDataUrl', 'displayName', 'phone', 'email', 'updatedAt'])
         && isOptStr(d, 'avatarDataUrl', 500000)
+        && isOptStr(d, 'displayName', 120)
+        && isOptStr(d, 'phone', 40)
         && isOptStr(d, 'email', 160);
     }
 
@@ -152,7 +162,13 @@ service cloud.firestore {
     // Authenticated users read workers solely to resolve role on sign-in; only Super Admin manages records.
     match /workers/{workerId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isSuperAdmin();
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (isSignedIn()
+            && 'email' in resource.data
+            && resource.data.email is string
+            && resource.data.email.lower() == userEmail()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'isOnline']));
     }
 
     // ---------- Accounting Expenses (Super Admin Only) ----------
@@ -179,6 +195,17 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
       allow create, update: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId && isValidProfile(request.resource.data));
       allow delete: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // ---------- Staff Roles & Secret Internal Customer Notes ----------
+    match /staff_roles/{emailId} {
+      allow read: if isSuperAdmin() || (isSignedIn() && userEmail() == emailId);
+      allow write: if isSuperAdmin();
+    }
+
+    match /customer_notes/{phoneKey} {
+      allow read: if isStaff();
+      allow create, update, delete: if isSuperAdmin();
     }
 
     match /users/{userId} {

@@ -4777,9 +4777,6 @@ body.live-edit-mode [data-live-editable="true"]:focus {
 }
 
 @media (max-width: 640px) {
-  .live-sync-pill {
-    display: none;
-  }
   .btn-pwa-install span {
     display: none;
   }
@@ -4789,9 +4786,13 @@ body.live-edit-mode [data-live-editable="true"]:focus {
     justify-content: center;
   }
   .header-avatar-btn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+  }
+  .header-login-btn {
+    padding: 8px 12px;
+    font-size: 0.8rem;
   }
   .admin-tabs-primary {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -4813,5 +4814,559 @@ body.live-edit-mode [data-live-editable="true"]:focus {
   }
 }
 
+/* ==========================================================================
+   Strict Portal Isolation, Gold Avatar, Red Logout & Live Driver Presence
+   ========================================================================== */
+#accountView.hidden,
+#workerView.hidden,
+#dashboardView.hidden,
+#kioskOverlay.hidden,
+#headerAvatarWrap.hidden,
+#headerLoginBtn.hidden,
+#liveDriversCard.hidden {
+  display: none !important;
+}
 
+.header-login-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.header-avatar-gold {
+  border: 2px solid #d4af37 !important;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2), 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.header-avatar-gold:hover,
+.header-avatar-gold:focus-visible {
+  border-color: #fde68a !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.avatar-role-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(212, 175, 55, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(212, 175, 55, 0.42);
+}
+
+.btn-logout-red,
+.avatar-dd-logout {
+  background: rgba(220, 38, 38, 0.16) !important;
+  border: 1px solid rgba(239, 68, 68, 0.55) !important;
+  color: #fecaca !important;
+}
+
+.btn-logout-red:hover,
+.avatar-dd-logout:hover {
+  background: #dc2626 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+.avatar-dd-logout svg {
+  color: #fca5a5 !important;
+}
+
+.avatar-dd-logout:hover svg {
+  color: #ffffff !important;
+}
+
+/* Profile Modal Avatar Preview */
+.profile-avatar-editor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.profile-avatar-preview {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  border: 2px solid #d4af37;
+  background: #14161e;
+  color: #fde68a;
+  font-size: 1.5rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.profile-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Super Admin Live Driver Presence Monitoring (Green / Orange / Red ONLY) */
+.live-drivers-panel {
+  margin-bottom: 18px;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+}
+
+.drivers-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.driver-sum-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+
+.driver-sum-box.sum-online {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(34, 197, 94, 0.5);
+  color: #86efac;
+}
+
+.driver-sum-box.sum-busy {
+  background: rgba(234, 88, 12, 0.15);
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fdba74;
+}
+
+.driver-sum-box.sum-offline {
+  background: rgba(220, 38, 38, 0.15);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+
+.driver-sum-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dot-online {
+  background: #22c55e;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.85);
+}
+
+.dot-busy {
+  background: #f97316;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.85);
+}
+
+.dot-offline {
+  background: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+}
+
+.driver-sum-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  flex: 1;
+}
+
+.driver-sum-val {
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.drivers-live-list {
+  display: grid;
+  gap: 10px;
+}
+
+.driver-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.driver-live-row.is-online {
+  border-inline-start: 4px solid #22c55e;
+}
+
+.driver-live-row.is-busy {
+  border-inline-start: 4px solid #f97316;
+}
+
+.driver-live-row.is-offline {
+  border-inline-start: 4px solid #ef4444;
+}
+
+.driver-live-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.driver-live-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.driver-live-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.drv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.drv-pill.online {
+  background: rgba(22, 163, 74, 0.22);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+}
+
+.drv-pill.busy {
+  background: rgba(234, 88, 12, 0.22);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.55);
+}
+
+.drv-pill.offline {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+}
+
+.driver-live-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted, #9ca3af);
+}
+
+.driver-busy-order {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fdba74;
+}
+
+.driver-live-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .drivers-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .driver-live-actions {
+    width: 100%;
+  }
+  .driver-live-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   Part 2: Floating Order Bar, Live Alerts, 5-Stage Admin Controls,
+   Feedback/Complaint UI & Staff Secret Internal Notes
+   ========================================================================== */
+
+.live-order-alert {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 760px);
+  z-index: 9995;
+  background: linear-gradient(135deg, rgba(16, 24, 39, 0.98), rgba(10, 14, 24, 0.98));
+  border: 1.5px solid rgba(212, 175, 55, 0.78);
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
+  padding: 12px 16px;
+  animation: alertSlideDown 0.28s ease-out;
+}
+.live-order-alert.hidden {
+  display: none !important;
+}
+@keyframes alertSlideDown {
+  from { opacity: 0; transform: translate(-50%, -18px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.live-order-alert-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0;
+}
+.live-order-alert-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: #f8fafc;
+  font-size: 0.9rem;
+}
+.live-order-alert-text strong {
+  color: #f5d06f;
+}
+.live-alert-pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+  animation: livePulse 1.6s infinite;
+  flex-shrink: 0;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); }
+  70% { box-shadow: 0 0 0 9px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+.live-order-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customer-order-bar {
+  position: relative;
+  z-index: 60;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 20, 0.96));
+  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+  padding: 10px 0;
+}
+.customer-order-bar.hidden {
+  display: none !important;
+}
+.customer-order-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cob-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cob-badge {
+  background: rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  color: #f5d06f;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  direction: ltr;
+}
+.cob-stage {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.cob-unread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22c55e;
+  display: inline-block;
+}
+.cob-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cob-dismiss-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* 5-stage admin quick buttons */
+.admin-stage-btns-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+.adm-stage-btn {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  text-align: center;
+  line-height: 1.25;
+}
+.adm-stage-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(212, 175, 55, 0.55);
+}
+.adm-stage-btn.st-confirm.active { background: rgba(212, 175, 55, 0.28); border-color: #d4af37; color: #fef08a; }
+.adm-stage-btn.st-onway.active { background: rgba(59, 130, 246, 0.28); border-color: #3b82f6; color: #bfdbfe; }
+.adm-stage-btn.st-arrived.active { background: rgba(168, 85, 247, 0.28); border-color: #a855f7; color: #e9d5ff; }
+.adm-stage-btn.st-washing.active { background: rgba(249, 115, 22, 0.28); border-color: #f97316; color: #fed7aa; }
+.adm-stage-btn.st-done.active { background: rgba(34, 197, 94, 0.28); border-color: #22c55e; color: #bbf7d0; }
+
+/* Complaint red alert badge & feedback card in Admin */
+.complaint-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+}
+.admin-feedback-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-feedback-box.is-complaint {
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(127, 29, 29, 0.28);
+}
+.admin-feedback-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-stars-inline {
+  color: #facc15;
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+}
+
+/* Secret internal customer note box (Admin & Worker only) */
+.internal-note-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(212, 175, 55, 0.45);
+  background: rgba(212, 175, 55, 0.06);
+}
+.internal-note-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f5d06f;
+  margin-bottom: 6px;
+}
+.internal-note-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.internal-note-row .input {
+  flex: 1 1 200px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+.worker-secret-note {
+  margin: 8px 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Customer Feedback Type Selector on Tracking Page */
+.feedback-type-grid {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.fb-type-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fb-type-btn.active {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.22);
+  color: #fef08a;
+}
+.fb-type-btn.is-complaint.active {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.28);
+  color: #fecaca;
+}
+
+@media (max-width: 760px) {
+  .admin-stage-btns-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-stage-btn.st-done {
+    grid-column: span 2;
+  }
+  .cob-actions {
+    width: 100%;
+  }
+  .cob-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
 

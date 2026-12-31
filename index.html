@@ -151,20 +151,43 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+  <!-- Live Unread Order Status Alert Popup (Works without browser Notification permission) -->
+  <div class="live-order-alert hidden" id="liveOrderAlertBanner" role="alert" aria-live="assertive">
+    <div class="container live-order-alert-inner">
+      <div class="live-order-alert-text">
+        <span class="live-alert-pulse" aria-hidden="true"></span>
+        <strong id="liveOrderAlertTitle">تحديث جديد على طلبك</strong>
+        <span id="liveOrderAlertBody">—</span>
+      </div>
+      <div class="live-order-alert-actions">
+        <button type="button" class="btn btn-gold btn-sm" id="liveOrderAlertTrackBtn">متابعة الطلب</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="liveOrderAlertCloseBtn" aria-label="إغلاق">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Active Customer Order & 1-Click Rebook Bar -->
+  <div class="customer-order-bar hidden" id="customerOrderBar" role="region" aria-label="طلبك الأخير">
+    <div class="container customer-order-bar-inner">
+      <div class="cob-info">
+        <span class="cob-badge" id="cobOrderCode">SF-0000</span>
+        <span class="cob-stage" id="cobStageLabel">تم استلام الطلب</span>
+        <span class="cob-unread-dot hidden" id="cobUnreadDot" title="تحديث جديد"></span>
+      </div>
+      <div class="cob-actions">
+        <button type="button" class="btn btn-silver-outline btn-sm" id="cobTrackBtn">تتبع الطلب</button>
+        <button type="button" class="btn btn-gold btn-sm" id="cobRebookBtn">اطلب نفس الغسلة مرة أخرى بضغطة واحدة</button>
+        <button type="button" class="cob-dismiss-btn" id="cobDismissBtn" aria-label="إخفاء">✕</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Admin-Controlled Dubai Weather & Dust Alert Banner -->
   <div class="weather-alert-bar hidden" id="weatherAlertBar" role="status">
     <div class="container weather-alert-inner">
       <span class="weather-alert-icon" aria-hidden="true">⚠</span>
       <span id="weatherAlertText">تنبيه طقس دبي</span>
       <button type="button" class="weather-alert-cta" data-go="booking" data-i18n="weather_cta">احجز غسيلك الآن</button>
-    </div>
-  </div>
-
-  <!-- Offline / Basement Sync Status Banner -->
-  <div class="offline-bar hidden" id="offlineBar" role="status">
-    <div class="container offline-bar-inner">
-      <span id="offlineBarText" data-i18n="offline_banner">وضع عدم الاتصال (المواقف السفلية) — يتم حفظ الحجوزات محلياً ومزامنتها فور عودة الشبكة.</span>
-      <button type="button" class="btn btn-gold btn-sm hidden" id="syncDraftsNowBtn" data-i18n="sync_now">مزامنة الآن</button>
     </div>
   </div>
 
@@ -206,50 +229,49 @@
       </nav>
 
       <div class="header-actions">
-        <span class="live-sync-pill" id="liveSyncBadge" role="status" title="Cloud Sync Status">
-          <span class="sync-dot"></span>
-          <span id="liveSyncLabel">متصل</span>
-        </span>
         <button type="button" class="icon-pill-btn" id="langToggleBtn" title="Switch Language">EN</button>
         <button type="button" class="btn btn-pwa-install btn-sm" id="pwaInstallBtn" data-i18n="install_app" aria-label="تثبيت التطبيق">
           <svg width="15" height="15"><use href="#icSmartphone"></use></svg>
           <span>تثبيت التطبيق</span>
         </button>
 
-        <!-- Circular Avatar Dropdown -->
-        <div class="avatar-menu-wrap" id="headerAvatarWrap">
-          <button type="button" class="header-avatar-btn" id="headerAvatarBtn" aria-haspopup="menu" aria-expanded="false" aria-label="قائمة الحساب">
+        <!-- Guest: Single Elegant Sign-In Button -->
+        <button type="button" class="btn btn-gold btn-sm header-login-btn" id="headerLoginBtn" data-i18n="btn_signin">تسجيل الدخول</button>
+
+        <!-- Authenticated: Prominent Gold-Bordered Circular Avatar Dropdown -->
+        <div class="avatar-menu-wrap hidden" id="headerAvatarWrap">
+          <button type="button" class="header-avatar-btn header-avatar-gold" id="headerAvatarBtn" aria-haspopup="menu" aria-expanded="false" aria-label="قائمة الحساب">
             <img id="headerAvatarImg" class="hidden" alt="صورة الحساب" />
             <span id="headerAvatarInitial" class="hidden">A</span>
             <svg id="headerAvatarIcon" width="18" height="18"><use href="#icUser"></use></svg>
           </button>
           <div class="avatar-dropdown hidden" id="headerAvatarMenu" role="menu">
             <div class="avatar-dd-head">
-              <div class="avatar-dd-name" id="ddUserName">زائر</div>
-              <div class="avatar-dd-email ltr" id="ddUserEmail">سجّل الدخول للاستفادة من المحفظة</div>
+              <div class="avatar-dd-name" id="ddUserName">عضو السهم الفضي</div>
+              <div class="avatar-dd-email ltr" id="ddUserEmail">—</div>
+              <span class="avatar-role-badge" id="ddRoleBadge">عميل</span>
             </div>
             <div class="avatar-dd-divider"></div>
-            <button type="button" class="avatar-dd-item" id="ddAccountInfoBtn" role="menuitem">
+            <button type="button" class="avatar-dd-item" id="ddProfileBtn" role="menuitem">
               <svg width="16" height="16"><use href="#icUser"></use></svg>
-              <span data-i18n="dd_account_info">معلومات الحساب</span>
+              <span data-i18n="dd_profile">الملف الشخصي</span>
             </button>
-            <label class="avatar-dd-item" id="ddUploadAvatarLabel" role="menuitem" style="cursor:pointer;">
-              <svg width="16" height="16"><use href="#icCamera"></use></svg>
-              <span data-i18n="dd_change_avatar">رفع / تغيير الصورة الشخصية</span>
-              <input type="file" id="headerAvatarUploadInput" accept="image/*" class="file-input-hidden" />
-            </label>
             <button type="button" class="avatar-dd-item" id="ddWalletOrdersBtn" role="menuitem">
               <svg width="16" height="16"><use href="#icWallet"></use></svg>
               <span data-i18n="dd_wallet_orders">محفظتي وطلباتي</span>
             </button>
-            <button type="button" class="avatar-dd-item hidden" id="ddRoleShortcutBtn" role="menuitem">
+            <button type="button" class="avatar-dd-item hidden" id="ddWorkerTasksBtn" role="menuitem">
+              <svg width="16" height="16"><use href="#icList"></use></svg>
+              <span data-i18n="dd_worker_tasks">مهامي اليومية</span>
+            </button>
+            <button type="button" class="avatar-dd-item hidden" id="ddAdminDashBtn" role="menuitem">
               <svg width="16" height="16"><use href="#icSettings"></use></svg>
-              <span id="ddRoleShortcutLabel">لوحة الإدارة</span>
+              <span id="ddAdminDashLabel" data-i18n="nav_admin">لوحة الإدارة العليا</span>
             </button>
             <div class="avatar-dd-divider"></div>
-            <button type="button" class="avatar-dd-item avatar-dd-auth" id="ddAuthActionBtn" role="menuitem">
+            <button type="button" class="avatar-dd-item avatar-dd-logout" id="ddLogoutBtn" role="menuitem">
               <svg width="16" height="16"><use href="#icLogout"></use></svg>
-              <span id="ddAuthActionLabel">تسجيل الدخول / إنشاء حساب</span>
+              <span data-i18n="logout_full">تسجيل الخروج</span>
             </button>
           </div>
         </div>
@@ -284,14 +306,10 @@
 
     <div class="drawer-links">
       <button type="button" class="drawer-link" data-go="hero" data-i18n="nav_home">الرئيسية</button>
-      <button type="button" class="drawer-link" data-go="pricing" data-i18n="nav_packages">الباقات والأسعار (60–350)</button>
-      <button type="button" class="drawer-link" data-go="offers" data-i18n="nav_offers">الاشتراكات الشهرية والعروض</button>
-      <button type="button" class="drawer-link" data-go="booking" data-i18n="nav_booking">الحجز الفوري الذكي</button>
-      <button type="button" class="drawer-link" data-go="track" data-i18n="nav_track">تتبع الطلب الحي</button>
-      <button type="button" class="drawer-link" data-go="features" data-i18n="nav_contact">مميزاتنا وتواصل معنا</button>
-      <button type="button" class="drawer-link drawer-link-gold" data-go="account" data-i18n="nav_my_account">حسابي ومحفظة الولاء</button>
-      <button type="button" class="drawer-link" data-go="worker" data-i18n="nav_worker">بوابة العامل الميداني</button>
-      <button type="button" class="drawer-link drawer-link-gold" data-go="dashboard" data-i18n="nav_admin">لوحة الإدارة العليا</button>
+      <button type="button" class="drawer-link" data-go="pricing" data-i18n="nav_packages">الباقات والأسعار</button>
+      <button type="button" class="drawer-link" data-go="offers" data-i18n="nav_offers">الاشتراكات والعروض</button>
+      <button type="button" class="drawer-link" data-go="track" data-i18n="nav_track">تتبع الطلب</button>
+      <button type="button" class="drawer-link" data-go="features" data-i18n="nav_contact">تواصل معنا</button>
       <button type="button" class="drawer-link" id="drawerLangBtn">AR / EN</button>
       <button type="button" class="drawer-link hidden" id="drawerInstallBtn" data-i18n="install_app">تثبيت التطبيق على الهاتف</button>
     </div>
@@ -347,7 +365,7 @@
               <div class="trust-icon"><svg><use href="#icGps"></use></svg></div>
               <div>
                 <div class="trust-title" data-i18n="trust_2_t">تغطية كافة مواقف دبي</div>
-                <div class="trust-desc" data-i18n="trust_2_d">يعمل حتى في المواقف السفلية بلا شبكة</div>
+                <div class="trust-desc" data-i18n="trust_2_d">نصل لموقفك في الأبراج والمكاتب والمنازل</div>
               </div>
             </div>
             <div class="trust-item">
@@ -463,7 +481,7 @@
         <div class="section-head">
           <span class="section-kicker" data-i18n="booking_kicker">الحجز الفوري الذكي</span>
           <h2 class="section-title" data-i18n="booking_title">احجز الآن مع GPS ومسح اللوحة الفوري</h2>
-          <p class="section-subtitle" data-i18n="booking_sub">يدعم العمل بلا إنترنت في المواقف السفلية، الإدخال الصوتي، كوبونات الخصم، تحويل Mbank، وحفظ الموعد في تقويم هاتفك.</p>
+          <p class="section-subtitle" data-i18n="booking_sub">احجز خلال دقيقة مع تحديد الموقع عبر GPS، كوبونات الخصم، الدفع كاش أو تحويل Mbank، وحفظ الموعد في تقويم هاتفك.</p>
         </div>
 
         <div class="booking-layout">
@@ -694,19 +712,6 @@
                   </div>
                 </div>
 
-                <!-- Before Wash Photo (Optional) -->
-                <div class="field field-full">
-                  <label for="bookBeforePhoto" data-i18n="f_before_photo">صورة السيارة قبل الغسيل (اختياري)</label>
-                  <div class="photo-upload-row">
-                    <input type="file" id="bookBeforePhoto" accept="image/*" capture="environment" class="file-input-hidden" />
-                    <label for="bookBeforePhoto" class="btn btn-ghost btn-sm">
-                      <svg width="15" height="15"><use href="#icCamera"></use></svg>
-                      <span data-i18n="pick_photo">التقاط / اختيار صورة</span>
-                    </label>
-                    <span class="photo-status" id="beforePhotoStatus"></span>
-                  </div>
-                  <img id="beforePhotoPreview" class="photo-thumb hidden" alt="صورة قبل الغسيل" />
-                </div>
               </div>
 
               <div class="booking-actions">
@@ -795,8 +800,8 @@
             <div class="feature-row">
               <div class="feature-icon"><svg><use href="#icGps"></use></svg></div>
               <div>
-                <h3 data-i18n="feat_2_t">عمل متواصل حتى في المواقف السفلية</h3>
-                <p data-i18n="feat_2_d">تطبيق PWA متكامل يعمل بلا إنترنت في الطوابق السفلية ويزامن البيانات تلقائياً عند عودة الشبكة.</p>
+                <h3 data-i18n="feat_2_t">عناية احترافية تصل إلى موقفك</h3>
+                <p data-i18n="feat_2_d">فريق مدرّب يستخدم مواد آمنة تماماً على الطلاء والنانو سيراميك لتلميع سيارتك في الأبراج والمجمعات السكنية ومقرات العمل بدبي.</p>
               </div>
             </div>
             <div class="feature-row">
@@ -845,7 +850,8 @@
         </div>
         <div class="dash-topbar-actions">
           <button type="button" class="btn btn-gold btn-sm" data-go="booking" data-i18n="cta_book_now">احجز الآن</button>
-          <button type="button" class="btn btn-silver-outline btn-sm" data-go="hero" data-i18n="back_home">الرئيسية</button>
+          <button type="button" class="btn btn-logout-red btn-sm hidden" id="accountLogoutBtn" data-i18n="logout_full">تسجيل الخروج</button>
+          <button type="button" class="btn btn-silver-outline btn-sm" data-go="hero" data-i18n="back_home">العودة للرئيسية</button>
         </div>
       </div>
 
@@ -894,7 +900,7 @@
           <div class="dash-toolbar">
             <div>
               <h3 class="dash-panel-title" data-i18n="acc_orders_history">سجل طلباتي</h3>
-              <p class="dash-panel-sub" data-i18n="acc_orders_sub">عرض التتبع الحي، الصور، والفواتير الضريبية لكل طلب.</p>
+              <p class="dash-panel-sub" data-i18n="acc_orders_sub">عرض التتبع الحي والفواتير الضريبية لكل طلب.</p>
             </div>
             <a href="https://wa.me/971501541534" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm" id="renewSubWaBtn" data-i18n="renew_wallet_wa">شحن / تجديد الاشتراك عبر واتساب</a>
           </div>
@@ -916,8 +922,8 @@
         </div>
         <div class="dash-topbar-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="workerRefreshBtn" data-i18n="refresh">تحديث</button>
-          <button type="button" class="btn btn-danger-ghost btn-sm" id="workerLogoutBtn" data-i18n="logout">تسجيل الخروج</button>
-          <button type="button" class="btn btn-silver-outline btn-sm" data-go="hero" data-i18n="back_home">الرئيسية</button>
+          <button type="button" class="btn btn-logout-red btn-sm" id="workerLogoutBtn" data-i18n="logout_full">تسجيل الخروج</button>
+          <button type="button" class="btn btn-silver-outline btn-sm" data-go="hero" data-i18n="back_home">العودة للرئيسية</button>
         </div>
       </div>
 
@@ -1002,10 +1008,39 @@
             </button>
             <button type="button" class="btn btn-ghost btn-sm" id="enablePushBtn" data-i18n="enable_push">تفعيل الإشعارات</button>
             <button type="button" class="btn btn-ghost btn-sm" id="toggleSoundAlertBtn" data-i18n="sound_on">الصوت: مفعل</button>
-            <button type="button" class="btn btn-silver-outline btn-sm" id="enterKioskBtn" data-i18n="kiosk_mode">شاشة العرض الحية</button>
-            <button type="button" class="btn btn-danger-ghost btn-sm" id="adminLogoutBtn" data-i18n="logout">خروج</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="dashBackBtn" data-i18n="back_home">الموقع</button>
+            <button type="button" class="btn btn-silver-outline btn-sm" id="enterKioskBtn" data-i18n="kiosk_mode">شاشة العمليات الحية</button>
+            <button type="button" class="btn btn-logout-red btn-sm" id="adminLogoutBtn" data-i18n="logout_full">تسجيل الخروج</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="dashBackBtn" data-i18n="back_home">العودة للرئيسية</button>
           </div>
+        </div>
+
+        <!-- Super Admin Only: Live Driver Presence Monitor Card -->
+        <div class="dash-panel live-drivers-panel hidden" id="liveDriversCard">
+          <div class="dash-toolbar">
+            <div>
+              <h3 class="dash-panel-title">مراقبة حالة السائقين الميدانيين الحية</h3>
+              <p class="dash-panel-sub">تحديث تلقائي لحالة الاتصال والمهام الجارية لكل سائق مسجل.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="refreshDriversPresenceBtn">تحديث الآن</button>
+          </div>
+          <div class="drivers-summary-grid">
+            <div class="driver-sum-box sum-online">
+              <span class="driver-sum-dot dot-online"></span>
+              <span class="driver-sum-label">متصل / متاح</span>
+              <strong class="driver-sum-val num" id="drvCountOnline">0</strong>
+            </div>
+            <div class="driver-sum-box sum-busy">
+              <span class="driver-sum-dot dot-busy"></span>
+              <span class="driver-sum-label">مشغول بطلب</span>
+              <strong class="driver-sum-val num" id="drvCountBusy">0</strong>
+            </div>
+            <div class="driver-sum-box sum-offline">
+              <span class="driver-sum-dot dot-offline"></span>
+              <span class="driver-sum-label">مغلق</span>
+              <strong class="driver-sum-val num" id="drvCountOffline">0</strong>
+            </div>
+          </div>
+          <div class="drivers-live-list" id="liveDriversList"></div>
         </div>
 
         <!-- 4 Big Organized Primary Tabs -->
@@ -1048,7 +1083,7 @@
             <div class="dash-toolbar">
               <div>
                 <h3 class="dash-panel-title" data-i18n="bookings_log_t">سجل الحجوزات المباشر</h3>
-                <p class="dash-panel-sub" id="bookingsSyncStatus">جاري الاتصال...</p>
+                <p class="dash-panel-sub" id="bookingsSyncStatus">سجل الطلبات المباشر</p>
               </div>
               <div class="dash-topbar-actions">
                 <button type="button" class="btn btn-ghost btn-sm" id="exportBookingsCsvBtn" data-i18n="export_csv">تصدير Excel/CSV</button>
@@ -1514,6 +1549,59 @@
     </div>
   </div>
 
+  <!-- Profile & Password Edit Modal -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-label="Profile Settings">
+    <div class="modal-card">
+      <button type="button" class="modal-close-btn" id="closeProfileModalBtn" aria-label="Close">✕</button>
+      <div class="admin-login-head">
+        <img src="assets/logo.png" alt="السهم الفضي" class="modal-logo-img" />
+        <h3 class="dash-panel-title">الملف الشخصي وإعدادات الحساب</h3>
+        <p class="dash-panel-sub" id="profileRoleDesc">تعديل بياناتك الشخصية وحفظها في حسابك.</p>
+      </div>
+      <div class="profile-avatar-editor">
+        <div class="profile-avatar-preview" id="profileAvatarPreview">
+          <img id="profileAvatarImg" class="hidden" alt="الصورة الشخصية" />
+          <span id="profileAvatarInitial">A</span>
+        </div>
+        <label class="btn btn-silver-outline btn-sm" style="cursor:pointer;">
+          <svg width="15" height="15"><use href="#icCamera"></use></svg>
+          <span>تغيير الصورة الشخصية</span>
+          <input type="file" id="profileAvatarUploadInput" accept="image/*" class="file-input-hidden" />
+        </label>
+      </div>
+      <form id="profileEditForm" class="admin-login-form" style="margin-top:14px;">
+        <div class="field">
+          <label for="profName">الاسم الكامل</label>
+          <input class="input" type="text" id="profName" placeholder="الاسم الكامل" required />
+        </div>
+        <div class="field">
+          <label for="profPhone">رقم الهاتف</label>
+          <input class="input ltr" type="tel" id="profPhone" placeholder="+971 50 ..." />
+        </div>
+        <div class="field">
+          <label for="profEmail">البريد الإلكتروني</label>
+          <input class="input ltr" type="email" id="profEmail" readonly />
+        </div>
+        <div class="admin-alert admin-alert-error hidden" id="profileEditError" role="alert"></div>
+        <button type="submit" class="btn btn-gold btn-block" id="saveProfileModalBtn">حفظ التغييرات</button>
+      </form>
+      <div class="modal-divider"><span>تغيير كلمة المرور</span></div>
+      <form id="profilePasswordForm" class="admin-login-form">
+        <div class="field">
+          <label for="profNewPass">كلمة المرور الجديدة (6 أحرف على الأقل)</label>
+          <div class="password-input-wrap">
+            <input class="input ltr" type="password" id="profNewPass" minlength="6" placeholder="••••••••" required />
+            <button type="button" class="password-toggle-btn" id="toggleProfPass" aria-label="Show password">
+              <svg width="17" height="17"><use href="#icEye"></use></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-silver-outline btn-block btn-sm" id="changeProfPassBtn">تحديث كلمة المرور</button>
+        <button type="button" class="forgot-pass-link" id="profSendResetBtn">أو إرسال رابط إعادة تعيين إلى بريدي</button>
+      </form>
+    </div>
+  </div>
+
   <!-- iOS Install Guide Modal -->
   <div class="modal-backdrop hidden" id="iosInstallModal" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -1525,7 +1613,7 @@
       <p style="font-size:0.92rem;color:var(--text-secondary);line-height:1.9;" data-i18n="ios_steps">
         1. اضغط على زر المشاركة (Share) في شريط Safari.<br/>
         2. اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).<br/>
-        3. سيعمل التطبيق بأيقونة السهم الفضي حتى بدون إنترنت في المواقف السفلية.
+        3. سيظهر التطبيق على شاشتك الرئيسية بأيقونة السهم الفضي للوصول السريع.
       </p>
     </div>
   </div>
@@ -1542,7 +1630,7 @@
               <span class="brand-en ltr">AL SAHM AL FEDI PARKING CAR WASHING | License No: 1386653</span>
             </div>
           </div>
-          <p class="footer-desc" data-i18n="footer_desc">خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وتقنية حديثة تعمل في المواقف السفلية بلا إنترنت.</p>
+          <p class="footer-desc" data-i18n="footer_desc">خدمة غسيل وتلميع السيارات في المواقف بدبي بهوية فاخرة وعناية احترافية تصل أينما كنت.</p>
           <div class="license-badge"><span class="ltr">AL SAHM AL FEDI PARKING CAR WASHING | License No: 1386653</span></div>
         </div>
 
@@ -1551,10 +1639,9 @@
           <ul class="footer-links">
             <li><button type="button" data-go="pricing" data-i18n="nav_packages">الباقات</button></li>
             <li><button type="button" data-go="offers" data-i18n="nav_offers">الاشتراكات</button></li>
+            <li><button type="button" data-go="booking" data-i18n="cta_book_now">احجز الآن</button></li>
             <li><button type="button" data-go="track" data-i18n="nav_track">تتبع الطلب</button></li>
-            <li><button type="button" data-go="account" data-i18n="nav_my_account">حسابي ومحفظتي</button></li>
-            <li><button type="button" data-go="worker" data-i18n="nav_worker">بوابة العامل</button></li>
-            <li><button type="button" data-go="dashboard" data-i18n="nav_admin">لوحة الإدارة</button></li>
+            <li><button type="button" data-go="features" data-i18n="nav_contact">تواصل معنا</button></li>
           </ul>
         </div>
 
